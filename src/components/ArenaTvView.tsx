@@ -1563,6 +1563,17 @@ export const ArenaTvView: React.FC<ArenaTvViewProps> = ({
                       ? 'Auto-cicatrisation active : le prochain duo de l\'étagère concernée recevra automatiquement une Collecte prioritaire pour les ranger !'
                       : 'Activez « Nouvelles pièces auto » ou remettez-les en bac ci-contre si vous les avez rangées à la main.'}
                   </p>
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {tableLeftoverItems.map((it) => (
+                      <span
+                        key={it.id}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-950/70 border border-amber-500/40 text-[10px] font-mono text-amber-100"
+                      >
+                        <strong>{it.onTableQty}×</strong> {it.name}
+                        <span className="text-amber-300 font-black">→ 📍 {it.location || '?'}</span>
+                      </span>
+                    ))}
+                  </div>
                 </div>
                 <button
                   type="button"

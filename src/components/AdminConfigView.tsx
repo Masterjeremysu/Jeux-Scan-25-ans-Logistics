@@ -1485,17 +1485,22 @@ export const AdminConfigView: React.FC<AdminConfigViewProps> = ({
                     <p className="text-[11px] text-emerald-700 font-bold">
                       Pièces sur la table (rattrapage Collecte auto au prochain duel) :
                     </p>
-                    <div className="text-[11px] font-mono bg-emerald-50 border border-emerald-200 rounded-lg p-2 space-y-1 max-h-28 overflow-y-auto text-emerald-950">
+                    <div className="text-[11px] font-mono bg-emerald-50 border border-emerald-200 rounded-lg p-2 space-y-1.5 max-h-36 overflow-y-auto text-emerald-950">
                       {itemsOnTable.map((it) => {
                         const lane = detectItemShelfLane(it, localLocations);
                         return (
                           <div key={it.id} className="flex items-center justify-between gap-1.5">
-                            <span className="truncate">
-                              <span className={`inline-block px-1 rounded text-[9px] font-black mr-1 ${lane.station === 'poste-1' ? 'bg-sky-100 text-sky-800' : 'bg-amber-100 text-amber-800'}`}>
-                                {lane.station === 'poste-1' ? 'A' : 'B'}
-                              </span>
-                              <strong>{it.onTableQty}×</strong> {it.name}
-                            </span>
+                            <div className="min-w-0 flex-1">
+                              <div className="truncate">
+                                <span className={`inline-block px-1 rounded text-[9px] font-black mr-1 ${lane.station === 'poste-1' ? 'bg-sky-100 text-sky-800' : 'bg-amber-100 text-amber-800'}`}>
+                                  {lane.station === 'poste-1' ? 'A' : 'B'}
+                                </span>
+                                <strong>{it.onTableQty}×</strong> {it.name}
+                              </div>
+                              <div className="text-[10px] text-emerald-800/90 font-bold truncate pl-4">
+                                📍 Bac : <span className="bg-white/80 px-1 rounded border border-emerald-200">{it.location || 'Non assigné'}</span>
+                              </div>
+                            </div>
                             <button
                               type="button"
                               onClick={async () => {
