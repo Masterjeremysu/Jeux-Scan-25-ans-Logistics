@@ -30,8 +30,8 @@ export function showToast(toast: Omit<ToastItem, 'id'>) {
     const event = new CustomEvent(TOAST_EVENT, {
       detail: {
         ...toast,
-        // Durée par défaut rapide (2000ms max) pour ne jamais gêner l'utilisateur
-        duration: toast.duration ? Math.min(toast.duration, 2500) : 2000,
+        // Durée ultra-rapide (1100ms par défaut, 1600ms max) pour ne jamais gêner les scans Zebra
+        duration: toast.duration ? Math.min(toast.duration, 1600) : 1100,
         id: `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
       }
     });
@@ -46,8 +46,8 @@ export const ToastContainer: React.FC = () => {
     const handleNewToast = (e: Event) => {
       const customEvent = e as CustomEvent<ToastItem>;
       if (customEvent.detail) {
-        // Limité à 2 toasts max à la fois pour ne jamais encombrer l'écran
-        setToasts((prev) => [customEvent.detail, ...prev].slice(0, 2));
+        // 1 seul toast compact à la fois : le nouveau remplace l'ancien immédiatement
+        setToasts([customEvent.detail]);
       }
     };
 
@@ -73,7 +73,7 @@ export const ToastContainer: React.FC = () => {
   return (
     <div 
       aria-live="polite"
-      className="no-print print:hidden fixed bottom-4 right-4 z-[99999] flex flex-col gap-2 max-w-sm w-full pointer-events-none select-none transition-all duration-200"
+      className="no-print print:hidden fixed top-2 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:top-4 sm:right-4 z-[99999] flex flex-col gap-1.5 max-w-xs sm:max-w-sm w-[92vw] sm:w-full pointer-events-none select-none transition-all duration-150"
     >
       {toasts.map((toast) => (
         <ToastCard key={toast.id} toast={toast} onDismiss={() => removeToast(toast.id)} />
@@ -83,8 +83,8 @@ export const ToastContainer: React.FC = () => {
 };
 
 const ToastCard: React.FC<{ toast: ToastItem; onDismiss: () => void }> = ({ toast, onDismiss }) => {
-  // Durée rapide par défaut : 2 secondes (auto-dismiss automatique sans forcer l'utilisateur à cliquer)
-  const duration = toast.duration || 2000;
+  // Durée ultra-rapide par défaut : 1.1s (et 100% transparent aux clics pour ne jamais bloquer les boutons)
+  const duration = toast.duration || 1100;
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -129,9 +129,7 @@ const ToastCard: React.FC<{ toast: ToastItem; onDismiss: () => void }> = ({ toas
   return (
     <div
       role="status"
-      onClick={onDismiss}
-      className={`no-print print:hidden pointer-events-auto bg-[#0a192f]/95 backdrop-blur-xl border ${style.border} rounded-2xl p-3 shadow-2xl flex flex-col justify-between overflow-hidden relative cursor-pointer transition-all transform animate-in fade-in slide-in-from-bottom-3 duration-150 hover:opacity-80`}
-      title="Cliquer pour fermer immédiatement"
+      className={`no-print print:hidden pointer-events-none bg-[#0a192f]/90 backdrop-blur-md border ${style.border} rounded-xl px-3 py-2 shadow-xl flex flex-col justify-between overflow-hidden relative transition-all transform animate-in fade-in slide-in-from-top-2 duration-150`}
     >
       <div className="flex items-start justify-between gap-2.5">
         <div className="flex items-start space-x-2.5">

@@ -290,18 +290,19 @@ export function generateAutoBalancedMissions(
       const binLoc = findLoc(item.location);
       const binName = binLoc?.label || item.location;
       const numTag = total > 1 ? `Pièce ${idx + 1}/${total}` : 'Pièce unique';
+      const qtyNeeded = isRecovery && (item.onTableQty || 1) > 1 ? Math.min(3, item.onTableQty || 1) : 1;
       steps.push({
         id: `auto-col-art-${lane.station}-${nowId}-${orderIdx}-${idx}`,
-        instruction: `${numTag} — Prenez « ${item.name} » sur la table et flashez son code-barres.`,
+        instruction: `${numTag} — Prenez « ${item.name} »${qtyNeeded > 1 ? ` (×${qtyNeeded})` : ''} sur la table et flashez son code-barres.`,
         expectedBarcode: item.sku,
         barcodeType: 'article',
         targetLabel: item.name,
         lrCode: item.lrCode || '',
         crLabel: item.crLabel || item.name.toUpperCase(),
-        quantity: 1,
+        quantity: qtyNeeded,
         scannedCount: 0,
         completed: false,
-        hint: `Flashez le code-barres ${item.sku} sur la pièce.`
+        hint: `Flashez le code-barres ${item.sku} sur la pièce${qtyNeeded > 1 ? ` (${qtyNeeded} fois)` : ''}.`
       });
       steps.push({
         id: `auto-col-bin-${lane.station}-${nowId}-${orderIdx}-${idx}`,
@@ -461,4 +462,43 @@ export function generateAutoBalancedMissions(
   });
 
   return generated;
+}
+
+/**
+ * Régénère UNIQUEMENT les missions d'un poste donné (poste-1 ou poste-2)
+ * avec rotation fraîche + auto-cicatrisation des pièces sur table,
+ * SANS jamais modifier ni interrompre les missions en cours de l'autre poste !
+ * Idéal pour le Mode Chrono unitaire et l'enchaînement rapide sur Zebra.
+ */
+export function regenerateMissionsForStation(
+  existingMissions: Mission[],
+  targetStationId: string,
+  inventory: InventoryItem[],
+  locations: WarehouseLocation[],
+  appConfig: AppConfig,
+  itemsPerMission: number = 2
+): Mission[] {
+  const laneId: StationLaneId = targetStationId === 'poste-2' ? 'poste-2' : 'poste-1';
+  const freshAll = generateAutoBalancedMissions(inventory, locations, appConfig, itemsPerMission);
+  const freshForLane = freshAll.filter((m) => m.assignedStation === laneId);
+
+  if (freshForLane.length === 0) {
+    return existingMissions;
+  }
+
+  // Conserver intactes toutes les missions des autres postes (ex: ne jamais casser Poste 2 si Poste 1 relance)
+  const keptOtherMissions = existingMissions.filter(
+    (m) => m.assignedStation && m.assignedStation !== laneId
+  );
+
+  // Si l'autre poste n'avait pas encore de missions assignées, les inclure depuis freshAll
+  const otherLaneId: StationLaneId = laneId === 'poste-1' ? 'poste-2' : 'poste-1';
+  const otherMissions =
+    keptOtherMissions.length > 0
+      ? keptOtherMissions
+      : freshAll.filter((m) => m.assignedStation === otherLaneId);
+
+  return laneId === 'poste-1'
+    ? [...freshForLane, ...otherMissions]
+    : [...otherMissions, ...freshForLane];
 }

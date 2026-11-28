@@ -94,6 +94,18 @@ export const ZebraPlayView: React.FC<ZebraPlayViewProps> = ({
   const [nextGuest, setNextGuest] = useState('');
   const [nextMissionIdx, setNextMissionIdx] = useState(0);
   const [isOnline, setIsOnline] = useState<boolean>(typeof navigator !== 'undefined' ? navigator.onLine : true);
+  const [allowOvertimeFinish, setAllowOvertimeFinish] = useState(false);
+
+  // Réinitialiser le mode dépose hors-chrono dès qu'un nouveau chrono, une veille ou la mission suivante démarre
+  useEffect(() => {
+    setAllowOvertimeFinish(false);
+  }, [currentMissionIndex, isWaitingForDuel]);
+
+  useEffect(() => {
+    if (shiftSecondsRemaining > 0) {
+      setAllowOvertimeFinish(false);
+    }
+  }, [shiftSecondsRemaining]);
 
   useEffect(() => {
     const handleOnline = () => setIsOnline(true);
@@ -430,9 +442,9 @@ export const ZebraPlayView: React.FC<ZebraPlayViewProps> = ({
               </button>
             </div>
           </div>
-        ) : shiftSecondsRemaining === 0 ? (
-          /* FIN DU TEMPS (00:00) : ÉCRAN DE FIN PROPRE + BOUTON VEILLE PROCHAIN DUO */
-          <div className="w-full bg-white rounded-3xl p-5 sm:p-7 border-2 border-rose-500 text-center space-y-5 shadow-xl max-w-lg mx-auto text-slate-900">
+        ) : shiftSecondsRemaining === 0 && !allowOvertimeFinish ? (
+          /* FIN DU TEMPS (00:00) : ÉCRAN DE FIN PROPRE + OPTION FINIR LA DÉPOSE EN COURS */
+          <div className="w-full bg-white rounded-3xl p-5 sm:p-7 border-2 border-rose-500 text-center space-y-4 shadow-xl max-w-lg mx-auto text-slate-900">
             <div className="w-16 h-16 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto shadow-md">
               <Clock className="w-9 h-9" />
             </div>
@@ -448,6 +460,30 @@ export const ZebraPlayView: React.FC<ZebraPlayViewProps> = ({
                 📺 Score enregistré ! Votre diplôme est disponible sur le <strong>Grand Écran</strong> et pourra être envoyé par mail.
               </p>
             </div>
+
+            {/* Si une dépose / mission était en cours à 00:00 : ne jamais bloquer le duo avec des pièces en main ! */}
+            {currentStep && completedStepsCount > 0 && (
+              <div className="bg-amber-50 border-2 border-amber-400 rounded-2xl p-3.5 text-left space-y-2.5">
+                <div className="flex items-start gap-2">
+                  <Package className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                  <div className="text-xs text-amber-950 leading-snug">
+                    <strong className="block font-black">Dépose en cours non terminée ({completedStepsCount}/{totalStepsCount} étapes)</strong>
+                    <span>Il reste à valider : <strong>{currentStep.targetLabel}</strong>. Vous pouvez finir la dépose proprement pour garder le stock à jour.</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setAllowOvertimeFinish(true);
+                  }}
+                  className="w-full py-3 px-4 bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs sm:text-sm rounded-xl shadow-md flex items-center justify-center gap-2 cursor-pointer transition-all"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>FINIR LA DÉPOSE EN COURS (HORS CHRONO)</span>
+                </button>
+              </div>
+            )}
 
             <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 flex items-center justify-around gap-2">
               <div>
@@ -494,6 +530,22 @@ export const ZebraPlayView: React.FC<ZebraPlayViewProps> = ({
           </div>
         ) : currentStep ? (
           <div className="w-full bg-white rounded-3xl p-4 sm:p-7 border border-slate-200 shadow-xl space-y-3.5">
+            {/* Bandeau dépose hors-chrono si le chrono est à 00:00 */}
+            {shiftSecondsRemaining === 0 && allowOvertimeFinish && (
+              <div className="bg-amber-100 border-2 border-amber-500 rounded-2xl px-3.5 py-2 flex items-center justify-between gap-2 text-amber-950">
+                <span className="text-xs font-black">⏱️ TEMPS ÉCOULÉ — Finissez simplement la dépose en cours</span>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setAllowOvertimeFinish(false);
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-amber-900 text-white text-[10px] font-mono font-bold shrink-0 cursor-pointer"
+                >
+                  Clôturer
+                </button>
+              </div>
+            )}
             {/* Mission Type Summary Banner (Ultra-clair pour des invités non-experts) */}
             {(() => {
               const dir = mission.stockDirection || 'out';
@@ -635,15 +687,26 @@ export const ZebraPlayView: React.FC<ZebraPlayViewProps> = ({
               </div>
             </div>
 
+            {/* BOUTON CAMÉRA PRINCIPAL ULTRA-RAPIDE (Fonctionne sur TOUS les Zebra, anciens & récents) */}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsCameraOpen(true);
+              }}
+              className="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-blue-600 to-sky-600 hover:from-blue-700 hover:to-sky-700 active:scale-[0.99] text-white text-sm sm:text-base font-black flex items-center justify-center gap-2.5 shadow-lg shadow-blue-600/25 transition-all cursor-pointer"
+              title="Scanner instantanément avec l'appareil photo du terminal"
+            >
+              <Camera className="w-5 h-5 text-white shrink-0" />
+              <span>📷 FLASHER AVEC LA CAMÉRA (RAPIDE)</span>
+            </button>
+
             {/* DEDICATED VISIBLE WMS SCAN BOX FOR ZEBRA LASER & KEYSTROKES */}
-            <div className="bg-slate-50 p-3.5 sm:p-4 rounded-2xl border-2 border-blue-600/70 shadow-md space-y-2">
+            <div className="bg-slate-50 p-3 sm:p-3.5 rounded-2xl border-2 border-blue-600/50 shadow-sm space-y-2">
               <div className="flex items-center justify-between text-xs font-mono">
                 <span className="text-slate-800 font-bold flex items-center gap-1.5">
                   <ScanBarcode className="w-4 h-4 text-emerald-600 animate-pulse" />
-                  <span>Zone de Scan Laser Zebra Active</span>
-                </span>
-                <span className="text-[10px] text-slate-500 hidden sm:inline">
-                  Appuyez sur la gâchette jaune de la scannette
+                  <span>Ou Scan Laser Zebra (Gâchette)</span>
                 </span>
               </div>
 
@@ -660,6 +723,14 @@ export const ZebraPlayView: React.FC<ZebraPlayViewProps> = ({
                     value={scanInputValue}
                     onChange={handleInputChange}
                     onKeyDown={handleInputKeyDown}
+                    onPaste={(e) => {
+                      const pasted = e.clipboardData?.getData('text') || '';
+                      const clean = pasted.replace(/[\r\n\t]/g, '').trim().toUpperCase();
+                      if (clean.length >= 2) {
+                        e.preventDefault();
+                        triggerScan(clean);
+                      }
+                    }}
                     placeholder="Visez avec le laser Zebra..."
                     className="zebra-barcode-catcher w-full bg-white border-2 border-slate-300 focus:border-blue-600 rounded-xl px-3.5 py-2.5 text-sm sm:text-base text-slate-900 font-mono font-bold tracking-wider placeholder:text-slate-400 focus:outline-none transition-all shadow-inner"
                     autoFocus
@@ -685,23 +756,9 @@ export const ZebraPlayView: React.FC<ZebraPlayViewProps> = ({
               </div>
             </div>
 
-            {/* Scanner Ready Indicator & Buttons */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5 pt-1">
-              <div className="flex items-center space-x-2 w-full sm:w-auto">
-                {/* CAMERA SCANNER BUTTON */}
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setIsCameraOpen(true);
-                  }}
-                  className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer"
-                  title="Scanner avec l'appareil photo du téléphone/terminal"
-                >
-                  <Camera className="w-4 h-4 text-white" />
-                  <span>Scanner Caméra</span>
-                </button>
-
+            {/* Secondary Action Buttons */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+              <div className="flex items-center flex-wrap gap-2 w-full sm:w-auto">
                 {currentStep.barcodeType === 'article' && onDeclareAnomaly && (
                   <button
                     type="button"

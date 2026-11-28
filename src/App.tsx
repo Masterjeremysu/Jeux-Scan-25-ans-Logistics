@@ -19,7 +19,7 @@ const HomeLauncherView = React.lazy(() => import('./components/HomeLauncherView'
 import { barcodeListener } from './services/barcodeListener';
 import { soundService } from './services/soundService';
 import { broadcastLocalRealtime, subscribeToLocalRealtime } from './services/realtimeSyncService';
-import { filterMissionsForStation, generateAutoBalancedMissions } from './services/autoLoopMissionGenerator';
+import { filterMissionsForStation, generateAutoBalancedMissions, regenerateMissionsForStation } from './services/autoLoopMissionGenerator';
 import { 
   submitScore, 
   broadcastScan, 
@@ -383,6 +383,9 @@ export const App: React.FC = () => {
         };
       });
       setMissions(merged);
+      if (merged.length > 0 && currentMissionIndexRef.current >= merged.length) {
+        setCurrentMissionIndex(0);
+      }
     });
 
     // Realtime: distractions (synchronise instantanément les aléas & la planche d'étiquettes)
@@ -748,33 +751,45 @@ export const App: React.FC = () => {
     return () => clearInterval(timer);
   }, [isShiftTimerRunning, isPlayerTerminal]);
 
-  // Fin de shift (00:00) : enregistre le score pour le classement TV ; diplôme sur PC uniquement (jamais sur Zebra)
+  // Fin de shift (00:00) : arrête proprement le chrono, synchronise stations_live en 'completed' et enregistre le score
   useEffect(() => {
     if (!isPlayerTerminal) return;
-    if (shiftSecondsRemaining === 0 && operator.score > 0 && isShiftTimerRunning) {
+    if (shiftSecondsRemaining === 0 && isShiftTimerRunning) {
       setIsShiftTimerRunning(false);
       soundService.playMissionComplete();
+
+      // Toujours prévenir l'Arène TV que le poste a terminé son chrono (évite un poste bloqué en 'in_progress')
+      updateStationLive({
+        station_id: stationIdRef.current,
+        station_name: stationNameRef.current,
+        status: 'completed'
+      });
 
       const totalShiftSec = appConfigRef.current.shiftDurationSeconds || 180;
       const mins = Math.floor(totalShiftSec / 60).toString().padStart(2, '0');
       const secs = (totalShiftSec % 60).toString().padStart(2, '0');
-      submitScore({
-        name: `${clientGuestRef.current} (Duo avec ${operatorCeaRef.current})`,
-        company: appConfigRef.current.eventTitle || 'GT Logistics',
-        score: operator.score,
-        time_spent: `${mins}:${secs}`,
-        completed_missions: operator.completedMissions,
-        accuracy: operator.accuracy
-      }).catch(() => {});
+
+      if (operator.score > 0) {
+        submitScore({
+          name: `${clientGuestRef.current} (Duo avec ${operatorCeaRef.current})`,
+          company: appConfigRef.current.eventTitle || 'GT Logistics',
+          score: operator.score,
+          time_spent: `${mins}:${secs}`,
+          completed_missions: operator.completedMissions,
+          accuracy: operator.accuracy
+        }).catch(() => {});
+      }
 
       const totalMins = Math.max(1, Math.round(totalShiftSec / 60));
       showToast({
-        title: `🏁 FIN DU QUART DE TRAVAIL (${totalMins} MIN) !`,
-        message: `Score enregistré pour le classement TV & le diplôme !`,
+        title: `🏁 FIN DU CHRONO (${totalMins} MIN) !`,
+        message: operator.score > 0
+          ? `Score enregistré pour le classement TV & le diplôme !`
+          : `Temps écoulé — Prêt pour le prochain duo.`,
         type: 'success',
-        duration: 5000
+        duration: 1600
       });
-      if (currentViewRef.current !== 'play' && !isDiplomeOpen) {
+      if (currentViewRef.current !== 'play' && !isDiplomeOpen && operator.score > 0) {
         setIsDiplomeOpen(true);
       }
     }
@@ -921,8 +936,10 @@ export const App: React.FC = () => {
       }
     }
 
-    // Démarre le chrono du shift automatiquement dès le premier scan actif
-    setIsShiftTimerRunning(true);
+    // Démarre le chrono du shift automatiquement dès le premier scan actif (sauf en dépose hors-chrono à 00:00)
+    if (shiftSecondsRemainingRef.current > 0) {
+      setIsShiftTimerRunning(true);
+    }
     setLastScannedCode(cleanedCode);
     soundService.playScanBeep();
 
@@ -1146,11 +1163,33 @@ export const App: React.FC = () => {
           triggerFlash('red');
           soundService.playErrorBuzz();
           showToast({
-            title: '📦 Étagère de Livraison Détectée',
-            message: 'Prélevez d\'abord les articles de la commande avant de finaliser la livraison !',
-            type: 'warning'
+            title: '📦 Table de Livraison Détectée',
+            message: 'Prélevez d\'abord les pièces avant de valider la livraison !',
+            type: 'warning',
+            duration: 1500
           });
           return;
+        }
+
+        // En Collecte (stockDirection === 'in'), empêcher de valider un bac de rangement AVANT d'avoir flashé la pièce correspondante
+        const isCollectReturnBin =
+          activeMission.stockDirection === 'in' &&
+          altStep.barcodeType === 'location' &&
+          !altStep.expectedBarcode.toUpperCase().includes('COLLECTE');
+
+        if (isCollectReturnBin && altStepIndex > 0) {
+          const prevPairedStep = activeMission.steps[altStepIndex - 1];
+          if (prevPairedStep && prevPairedStep.barcodeType === 'article' && !prevPairedStep.completed) {
+            triggerFlash('red');
+            soundService.playErrorBuzz();
+            showToast({
+              title: '📦 Flashez d\'abord la pièce !',
+              message: `Scannez « ${prevPairedStep.targetLabel} » avant de valider son bac.`,
+              type: 'warning',
+              duration: 1500
+            });
+            return;
+          }
         }
 
         targetStepIndex = altStepIndex;
@@ -1251,10 +1290,19 @@ export const App: React.FC = () => {
       lastStepStartTimeRef.current = Date.now();
 
       if (!isMissionDone) {
+        const stockHint =
+          currentTargetStep.barcodeType === 'article'
+            ? (activeMission.stockDirection || 'out') === 'out'
+              ? ' • Bac (-1) → Table (+1)'
+              : (activeMission.stockDirection || 'out') === 'in'
+              ? ' • Table (-1) → Bac (+1)'
+              : ''
+            : '';
         showToast({
           title: `+${addedPoints} pts ${speedBadge ? '• ' + speedBadge : ''}`,
-          message: `${currentTargetStep.targetLabel} validé (Combo x${newCombo})`,
-          type: 'success'
+          message: `${currentTargetStep.targetLabel} validé (x${newCombo})${stockHint}`,
+          type: 'success',
+          duration: 1000
         });
       }
 
@@ -1321,14 +1369,26 @@ export const App: React.FC = () => {
 
       if (isMissionDone) {
         soundService.playMissionComplete();
-        const hasNextMission = activeIndex + 1 < currentMissions.length;
+        const isOvertime = shiftSecondsRemainingRef.current === 0;
+        const hasNextMission = !isOvertime && activeIndex + 1 < currentMissions.length;
 
-        if (hasNextMission) {
+        if (isOvertime) {
+          if (autoAdvanceTimerRef.current) {
+            clearTimeout(autoAdvanceTimerRef.current);
+            autoAdvanceTimerRef.current = null;
+          }
+          showToast({
+            title: '✅ Dépose de fin validée !',
+            message: 'Stock 100 % synchronisé. Vous pouvez passer au prochain duo.',
+            type: 'success',
+            duration: 1600
+          });
+        } else if (hasNextMission) {
           showToast({
             title: `🎉 COMMANDE EXPÉDIÉE ! (+${activeMission.basePoints} pts)`,
             message: `Bravo au binôme ! Préparation de la commande suivante...`,
             type: 'success',
-            duration: 4000
+            duration: 1600
           });
 
           // Transition to next mission after celebration (cancellable if user clicks Next manually)
@@ -1338,7 +1398,7 @@ export const App: React.FC = () => {
           autoAdvanceTimerRef.current = setTimeout(() => {
             autoAdvanceTimerRef.current = null;
             advanceToNextMission();
-          }, 2500);
+          }, 2200);
         } else {
           // ALL MISSIONS COMPLETED!
           if (autoAdvanceTimerRef.current) {
@@ -1390,20 +1450,13 @@ export const App: React.FC = () => {
             return nextInv;
           });
           moveStockLoop(matchedInvItem.id, direction).catch(() => {});
-          showToast({
-            title:
-              direction === 'out'
-                ? `📤 Livraison : Bac (-1) → Table (+1)`
-                : `📥 Collecte : Table (-1) → Bac (+1)`,
-            message: `${matchedInvItem.name} synchronisé en temps réel`,
-            type: direction === 'out' ? 'info' : 'success'
-          });
         }
-      } else if (currentTargetStep.barcodeType === 'dock') {
+      } else if (currentTargetStep.barcodeType === 'dock' && !isMissionDone) {
         showToast({
           title: 'Expédition Quai Validée',
-          message: `${currentTargetStep.targetLabel} validé en temps réel.`,
-          type: 'success'
+          message: `${currentTargetStep.targetLabel} validé.`,
+          type: 'success',
+          duration: 1000
         });
       }
 
@@ -1522,19 +1575,57 @@ export const App: React.FC = () => {
       setInventoryItemQuantity(matchedItem.id, Math.max(0, realQty)).catch(() => {});
     }
 
-    // 3. Attribuer le Bonus Vigilance Logistique (+400 pts)
+    // 3. Attribuer le Bonus Vigilance Logistique (+400 pts) + synchroniser la TV & fin de mission éventuelle
     const bonusPoints = 400;
-    setOperator((prev) => ({
-      ...prev,
-      score: prev.score + bonusPoints
-    }));
+    const isMissionDone = updatedSteps.every((s) => s.completed);
+    const missionBonus = isMissionDone ? (activeMission.basePoints || 1000) : 0;
+    const totalAdded = bonusPoints + missionBonus;
+    const progressPct = Math.round((updatedSteps.filter((s) => s.completed).length / updatedSteps.length) * 100);
+    lastStepStartTimeRef.current = Date.now();
+
+    setOperator((prev) => {
+      const nextScore = prev.score + totalAdded;
+      const nextMissions = isMissionDone ? prev.completedMissions + 1 : prev.completedMissions;
+
+      updateStationLive({
+        station_id: stationIdRef.current,
+        station_name: stationNameRef.current,
+        operator_cea: operatorCeaRef.current,
+        client_guest: clientGuestRef.current,
+        team_name: `Duo ${clientGuestRef.current}`,
+        current_mission_title: activeMission.title,
+        progress_percent: progressPct,
+        current_step_index: activeStepIndex + 1,
+        total_steps: updatedSteps.length,
+        score: nextScore,
+        combo: comboRef.current,
+        status: isMissionDone ? 'completed' : 'in_progress',
+        last_scan_code: activeStep.expectedBarcode,
+        last_scan_status: 'valid'
+      });
+
+      return {
+        ...prev,
+        score: nextScore,
+        completedMissions: nextMissions
+      };
+    });
 
     soundService.playSuccessChime();
     showToast({
-      title: 'Écart de Stock Enregistré (+400 pts Bonus)',
-      message: `Stock ERP ajusté à ${realQty} pc(s). Alerte transmise au gestionnaire.`,
-      type: 'warning'
+      title: `Écart de Stock Enregistré (+${totalAdded} pts)`,
+      message: `Stock ERP ajusté à ${realQty} pc(s).`,
+      type: 'warning',
+      duration: 1500
     });
+
+    if (isMissionDone && shiftSecondsRemainingRef.current > 0 && activeIndex + 1 < currentMissions.length) {
+      if (autoAdvanceTimerRef.current) clearTimeout(autoAdvanceTimerRef.current);
+      autoAdvanceTimerRef.current = setTimeout(() => {
+        autoAdvanceTimerRef.current = null;
+        advanceToNextMission();
+      }, 2200);
+    }
 
     broadcastScan({
       station_name: stationNameRef.current,
@@ -1704,8 +1795,8 @@ export const App: React.FC = () => {
     });
   };
 
-  // Enchaînement direct du prochain Duo depuis la Zebra (sans quitter le mode #play)
-  const handleZebraStartNextDuo = (nextCea: string, nextGuest: string, preferredMissionIdx: number = 0) => {
+  // Enchaînement direct du prochain Duo depuis la Zebra (sans quitter le mode #play, avec rotation fraîche + auto-cicatrisation du couloir seul)
+  const handleZebraStartNextDuo = async (nextCea: string, nextGuest: string, preferredMissionIdx: number = 0) => {
     if (autoAdvanceTimerRef.current) {
       clearTimeout(autoAdvanceTimerRef.current);
       autoAdvanceTimerRef.current = null;
@@ -1719,8 +1810,30 @@ export const App: React.FC = () => {
     localStorage.setItem('gt_collab_name', nextCea);
     localStorage.setItem('gt_guest_name', nextGuest);
 
-    const pool = allMissionsRef.current.length > 0 ? allMissionsRef.current : (missionsRef.current || []);
-    const ordered = getStationMissions(pool, stationIdRef.current, preferredMissionIdx).map((m) => ({
+    let pool = allMissionsRef.current.length > 0 ? allMissionsRef.current : (missionsRef.current || []);
+    let targetPreferredIdx = preferredMissionIdx;
+
+    // Auto-rotation + auto-cicatrisation UNIQUEMENT pour ce poste (sans jamais toucher l'autre poste en cours)
+    if (appConfigRef.current.autoLoopEnabled !== false && preferredMissionIdx === 0) {
+      try {
+        const [freshInv, freshLocs] = await Promise.all([fetchInventory(), fetchLocations()]);
+        const invToUse = freshInv.length > 0 ? freshInv : inventoryRef.current;
+        const locsToUse = freshLocs.length > 0 ? freshLocs : locationsRef.current;
+        if (freshInv.length > 0) setInventory(freshInv);
+        const updatedPool = regenerateMissionsForStation(pool, stationIdRef.current, invToUse, locsToUse, appConfigRef.current, 2);
+        if (updatedPool.length > 0 && updatedPool !== pool) {
+          pool = updatedPool;
+          setAllMissions(updatedPool);
+          broadcastLocalRealtime('MISSIONS_UPDATED', updatedPool);
+          await syncMissions(updatedPool);
+          targetPreferredIdx = 0;
+        }
+      } catch (e) {
+        console.warn('[ZebraNextDuo] Fallback sur les missions existantes:', e);
+      }
+    }
+
+    const ordered = getStationMissions(pool, stationIdRef.current, targetPreferredIdx).map((m) => ({
       ...m,
       steps: m.steps.map((st) => ({ ...st, completed: false, scannedCount: 0 }))
     }));
@@ -1920,8 +2033,8 @@ export const App: React.FC = () => {
     soundService.playSuccessJingle();
   };
 
-  // Launch Solo / Practice run from Home Launcher
-  const handleStartSolo = (
+  // Launch Solo / Practice run from Home Launcher (avec rotation fraîche + auto-cicatrisation isolée sur ce poste)
+  const handleStartSolo = async (
     targetStationId: string,
     targetStationName: string,
     duo: { cea: string; client: string },
@@ -1943,8 +2056,29 @@ export const App: React.FC = () => {
     errorScansCountRef.current = 0;
     lastStepStartTimeRef.current = Date.now();
 
-    const activeMissionsPool = allMissionsRef.current.length > 0 ? allMissionsRef.current : (missionsRef.current || []);
-    const ordered = getStationMissions(activeMissionsPool, targetStationId, mIndex);
+    let activeMissionsPool = allMissionsRef.current.length > 0 ? allMissionsRef.current : (missionsRef.current || []);
+    let targetStartIdx = mIndex;
+
+    if (appConfigRef.current.autoLoopEnabled !== false) {
+      try {
+        const [freshInv, freshLocs] = await Promise.all([fetchInventory(), fetchLocations()]);
+        const invToUse = freshInv.length > 0 ? freshInv : inventoryRef.current;
+        const locsToUse = freshLocs.length > 0 ? freshLocs : locationsRef.current;
+        if (freshInv.length > 0) setInventory(freshInv);
+        const updatedPool = regenerateMissionsForStation(activeMissionsPool, targetStationId, invToUse, locsToUse, appConfigRef.current, 2);
+        if (updatedPool.length > 0 && updatedPool !== activeMissionsPool) {
+          activeMissionsPool = updatedPool;
+          setAllMissions(updatedPool);
+          broadcastLocalRealtime('MISSIONS_UPDATED', updatedPool);
+          await syncMissions(updatedPool);
+          targetStartIdx = 0;
+        }
+      } catch (e) {
+        console.warn('[Solo] Fallback sur les missions existantes:', e);
+      }
+    }
+
+    const ordered = getStationMissions(activeMissionsPool, targetStationId, targetStartIdx);
 
     setMissions(
       ordered.map((m) => ({
