@@ -39,6 +39,7 @@ interface ZebraPlayViewProps {
   currentMissionIndex: number;
   lastScannedCode: string | null;
   lastScanStatus?: 'valid' | 'invalid' | null;
+  lastErrorHint?: string | null;
   flashState: 'green' | 'red' | null;
   activeHazard: LiveHazard | null;
   hazardSecondsRemaining: number;
@@ -68,6 +69,7 @@ export const ZebraPlayView: React.FC<ZebraPlayViewProps> = ({
   currentMissionIndex,
   lastScannedCode,
   lastScanStatus = null,
+  lastErrorHint = null,
   flashState,
   activeHazard,
   hazardSecondsRemaining,
@@ -910,19 +912,26 @@ export const ZebraPlayView: React.FC<ZebraPlayViewProps> = ({
         )}
       </main>
 
-      {/* 5. FOOTER FEEDBACK (Last scan log) */}
+      {/* 5. FOOTER FEEDBACK (Last scan log + diagnostic intelligent en cas d'erreur) */}
       <footer className="mt-auto pt-2 shrink-0 text-center font-mono text-xs text-slate-500">
         {lastScannedCode ? (
-          <div className={`inline-flex items-center gap-2 bg-white px-3 py-1 rounded-xl border shadow-sm ${
-            lastScanStatus === 'invalid' ? 'border-rose-300' : 'border-slate-200'
+          <div className={`inline-flex flex-col items-center gap-0.5 bg-white px-3.5 py-1.5 rounded-xl border shadow-sm max-w-full ${
+            lastScanStatus === 'invalid' ? 'border-rose-400 bg-rose-50/70' : 'border-slate-200'
           }`}>
-            <span className="text-slate-600">Dernier code flashé :</span>
-            <strong className={`font-bold ${
-              lastScanStatus === 'invalid' ? 'text-rose-600' : 'text-emerald-700'
-            }`}>
-              {lastScanStatus === 'invalid' ? '✗ ' : '✓ '}
-              {lastScannedCode}
-            </strong>
+            <div className="flex items-center gap-2">
+              <span className="text-slate-600">Dernier code :</span>
+              <strong className={`font-bold ${
+                lastScanStatus === 'invalid' ? 'text-rose-600' : 'text-emerald-700'
+              }`}>
+                {lastScanStatus === 'invalid' ? '✗ ' : '✓ '}
+                {lastScannedCode}
+              </strong>
+            </div>
+            {lastScanStatus === 'invalid' && lastErrorHint && (
+              <span className="text-[11px] font-sans font-bold text-rose-700 leading-tight">
+                💡 {lastErrorHint}
+              </span>
+            )}
           </div>
         ) : (
           <span>Visez les étiquettes avec le laser de la douchette ou le scanner caméra.</span>
@@ -935,6 +944,7 @@ export const ZebraPlayView: React.FC<ZebraPlayViewProps> = ({
         onClose={() => setIsCameraOpen(false)}
         onScan={(code) => triggerScan(code)}
         expectedCodeHint={activeHazard ? activeHazard.expected_barcode : currentStep?.expectedBarcode}
+        expectedLabelHint={activeHazard ? activeHazard.title : displayTargetLabel}
       />
 
       {/* PROCHAIN DUO / ENCHAÎNEMENT RAPIDE MODAL (ZEBRA STANDALONE) */}

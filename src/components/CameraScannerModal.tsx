@@ -8,13 +8,15 @@ interface CameraScannerModalProps {
   onClose: () => void;
   onScan: (scannedCode: string) => void;
   expectedCodeHint?: string;
+  expectedLabelHint?: string;
 }
 
 export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
   isOpen,
   onClose,
   onScan,
-  expectedCodeHint
+  expectedCodeHint,
+  expectedLabelHint
 }) => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isInsecureContext, setIsInsecureContext] = useState<boolean>(false);
@@ -426,7 +428,12 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
         </div>
 
         {/* Bottom Hint */}
-        <div className="p-3 bg-slate-950 text-center border-t border-slate-800">
+        <div className="p-3 bg-slate-950 text-center border-t border-slate-800 space-y-0.5">
+          {expectedLabelHint && (
+            <p className="text-xs font-sans font-bold text-white truncate px-2">
+              🎯 {expectedLabelHint}
+            </p>
+          )}
           <p className="text-[11px] font-mono text-slate-400">
             {expectedCodeHint ? (
               <>

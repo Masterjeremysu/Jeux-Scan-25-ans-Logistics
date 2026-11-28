@@ -19,7 +19,7 @@ const HomeLauncherView = React.lazy(() => import('./components/HomeLauncherView'
 import { barcodeListener } from './services/barcodeListener';
 import { soundService } from './services/soundService';
 import { broadcastLocalRealtime, subscribeToLocalRealtime } from './services/realtimeSyncService';
-import { filterMissionsForStation, generateAutoBalancedMissions, regenerateMissionsForStation } from './services/autoLoopMissionGenerator';
+import { detectItemShelfLane, filterMissionsForStation, generateAutoBalancedMissions, regenerateMissionsForStation } from './services/autoLoopMissionGenerator';
 import { 
   submitScore, 
   broadcastScan, 
@@ -165,6 +165,7 @@ export const App: React.FC = () => {
   const [logs, setLogs] = useState<ScanLog[]>([]);
   const [lastScannedCode, setLastScannedCode] = useState<string | null>(null);
   const [lastScanStatus, setLastScanStatus] = useState<'valid' | 'invalid' | null>(null);
+  const [lastErrorHint, setLastErrorHint] = useState<string | null>(null);
   const [flashState, setFlashState] = useState<'green' | 'red' | null>(null);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [shiftSecondsRemaining, setShiftSecondsRemaining] = useState<number>(180);
@@ -795,6 +796,39 @@ export const App: React.FC = () => {
     }
   }, [shiftSecondsRemaining, operator.score, operator.completedMissions, operator.accuracy, isShiftTimerRunning, isDiplomeOpen, isPlayerTerminal]);
 
+  // Screen Wake Lock anti-veille (empêche les Zebra et la TV 55" de s'éteindre entre 2 duels)
+  useEffect(() => {
+    if (currentView !== 'play' && currentView !== 'arena') return;
+    let wakeLock: any = null;
+    let active = true;
+
+    const requestWakeLock = async () => {
+      try {
+        if (active && typeof navigator !== 'undefined' && 'wakeLock' in navigator) {
+          wakeLock = await (navigator as any).wakeLock.request('screen');
+        }
+      } catch {
+        // Silencieux si non supporté ou onglet en arrière-plan
+      }
+    };
+
+    requestWakeLock();
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        requestWakeLock();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', handleVisibility);
+      try {
+        wakeLock?.release?.();
+      } catch {}
+    };
+  }, [currentView]);
+
   // Flash reset helper
   const triggerFlash = (color: 'green' | 'red') => {
     setFlashState(color);
@@ -1203,6 +1237,7 @@ export const App: React.FC = () => {
       // MATCH! Valid scan
       lastProcessedScanRef.current = { code: normCode, time: now, wasValid: true };
       setLastScanStatus('valid');
+      setLastErrorHint(null);
       triggerFlash('green');
       soundService.playSuccessChime();
 
@@ -1502,10 +1537,59 @@ export const App: React.FC = () => {
         };
       });
 
+      // Diagnostic intelligent de l'erreur pour guider le duo en 1 seconde
+      const scannedItem = inventoryRef.current.find((it) =>
+        isBarcodeMatching(cleanedCode, it.sku, it.lrCode, it.aliases)
+      );
+      const scannedLoc = locationsRef.current.find((l) =>
+        isBarcodeMatching(cleanedCode, l.barcode, l.lrCode, l.aliases)
+      );
+      const deliveryCode = (appConfigRef.current.deliveryTableBarcode || 'LOC-ETAGERE-LIVRAISON').toUpperCase();
+      const collectCode = (appConfigRef.current.collectTableBarcode || 'LOC-ETAGERE-COLLECTE').toUpperCase();
+      const isScannedTable =
+        isBarcodeMatching(cleanedCode, deliveryCode) || isBarcodeMatching(cleanedCode, collectCode);
+
+      let smartTitle = '⚠️ Mauvais code-barres (-50 pts)';
+      let smartMessage = `Attendu : ${activeStep.expectedBarcode} (${activeStep.targetLabel})`;
+
+      if (scannedItem) {
+        const scannedLane = detectItemShelfLane(scannedItem, locationsRef.current);
+        if (
+          (stationIdRef.current === 'poste-1' || stationIdRef.current === 'poste-2') &&
+          scannedLane.station !== stationIdRef.current
+        ) {
+          smartTitle = `↔️ Mauvaise étagère ! (-50 pts)`;
+          smartMessage = `Cette pièce appartient à ${scannedLane.shortTag} — restez sur votre rayon !`;
+        } else if (activeStep.barcodeType === 'location') {
+          smartTitle = '📍 Flashez d\'abord le BAC ! (-50 pts)';
+          smartMessage = `Vous avez flashé la pièce. Scannez d'abord l'étiquette du bac ${activeStep.expectedBarcode}.`;
+        } else if (activeStep.barcodeType === 'dock') {
+          smartTitle = '🚚 Flashez la Table de Livraison ! (-50 pts)';
+          smartMessage = `Pièce déjà prise — visez l'étiquette ${activeStep.expectedBarcode}.`;
+        } else {
+          smartTitle = '📦 Mauvaise pièce ! (-50 pts)';
+          smartMessage = `Attendu : « ${activeStep.targetLabel} » (${activeStep.expectedBarcode}).`;
+        }
+      } else if (isScannedTable) {
+        smartTitle = '🏷️ Mauvaise étiquette de table ! (-50 pts)';
+        smartMessage = `Visez plutôt : ${activeStep.targetLabel} (${activeStep.expectedBarcode}).`;
+      } else if (scannedLoc) {
+        if (activeStep.barcodeType === 'article') {
+          smartTitle = '📦 Flashez la PIÈCE maintenant ! (-50 pts)';
+          smartMessage = `Vous avez flashé un bac. Scannez le code-barres de « ${activeStep.targetLabel} ».`;
+        } else {
+          smartTitle = '📍 Mauvais bac ! (-50 pts)';
+          smartMessage = `Allez au bac ${activeStep.expectedBarcode} (${activeStep.targetLabel}).`;
+        }
+      }
+
+      setLastErrorHint(smartMessage);
+
       showToast({
-        title: '⚠️ Non-Conformité CEA (-50 pts)',
-        message: `Code [${cleanedCode}] erroné ! Multiplicateur combo réinitialisé.`,
-        type: 'error'
+        title: smartTitle,
+        message: smartMessage,
+        type: 'error',
+        duration: 1600
       });
 
       broadcastScan({
@@ -1513,7 +1597,7 @@ export const App: React.FC = () => {
         operator_name: `${clientGuestRef.current} (avec ${operatorCeaRef.current})`,
         barcode: cleanedCode,
         action_type: 'INVALID_SCAN',
-        message: `✗ Erreur scan [${cleanedCode}] (-50 pts)`,
+        message: `✗ ${smartTitle} [${cleanedCode}]`,
         status: 'invalid'
       }).catch(() => {});
 
@@ -1523,7 +1607,7 @@ export const App: React.FC = () => {
           timestamp,
           barcode: cleanedCode,
           status: 'invalid',
-          message: `✗ Non-conformité (-50 pts) ! Attendu : ${activeStep.expectedBarcode}`
+          message: `✗ ${smartTitle} — ${smartMessage}`
         },
         ...prev
       ]);
@@ -2143,6 +2227,7 @@ export const App: React.FC = () => {
           currentMissionIndex={currentMissionIndex}
           lastScannedCode={lastScannedCode}
           lastScanStatus={lastScanStatus}
+          lastErrorHint={lastScanStatus === 'invalid' ? lastErrorHint : null}
           flashState={flashState}
           activeHazard={activeHazard}
           hazardSecondsRemaining={hazardSecondsRemaining}
