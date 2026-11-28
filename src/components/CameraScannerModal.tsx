@@ -64,11 +64,11 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
       if (!clean) return;
 
       setScannedResult(clean);
-      soundService.playSuccessChime();
+      soundService.playScanBeep();
 
       if (navigator.vibrate) {
         try {
-          navigator.vibrate([100, 50, 100]);
+          navigator.vibrate(60);
         } catch {}
       }
 
@@ -76,7 +76,7 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
         cleanup();
         onScan(clean);
         onClose();
-      }, 500);
+      }, 180);
     };
 
     const cleanup = () => {
@@ -380,17 +380,17 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
             </div>
           )}
 
-          {/* Scan Success Celebration Overlay */}
+          {/* Scan Detected Overlay (neutre : la validation vert/rouge est immédiate sur le Zebra) */}
           {scannedResult && (
-            <div className="absolute inset-0 bg-emerald-950/90 backdrop-blur-sm flex flex-col items-center justify-center gap-3 text-white animate-in zoom-in-95 duration-150">
-              <div className="w-16 h-16 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center shadow-xl shadow-emerald-500/50">
-                <CheckCircle2 className="w-10 h-10" />
+            <div className="absolute inset-0 bg-sky-950/90 backdrop-blur-sm flex flex-col items-center justify-center gap-2.5 text-white animate-in zoom-in-95 duration-100">
+              <div className="w-14 h-14 rounded-full bg-sky-500 text-slate-950 flex items-center justify-center shadow-xl shadow-sky-500/50">
+                <CheckCircle2 className="w-9 h-9" />
               </div>
               <div className="text-center px-4">
-                <span className="text-xs font-mono font-bold text-emerald-300 uppercase block">
-                  Scan Réussi !
+                <span className="text-xs font-mono font-bold text-sky-300 uppercase block">
+                  Code lu !
                 </span>
-                <span className="text-base sm:text-lg font-mono font-black text-white bg-emerald-900/60 px-3 py-1 rounded-xl border border-emerald-500/60 inline-block mt-1">
+                <span className="text-base sm:text-lg font-mono font-black text-white bg-sky-900/60 px-3 py-1 rounded-xl border border-sky-400/60 inline-block mt-1">
                   {scannedResult}
                 </span>
               </div>

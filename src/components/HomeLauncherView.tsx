@@ -77,7 +77,11 @@ export const HomeLauncherView: React.FC<HomeLauncherViewProps> = ({
 
   const station1Live = liveStations.find((s) => s.station_id === 'poste-1');
   const station2Live = liveStations.find((s) => s.station_id === 'poste-2');
-  const shiftMinutes = Math.floor((appConfig.shiftDurationSeconds || 180) / 60);
+  const totalShiftSec = appConfig.shiftDurationSeconds || 180;
+  const shiftMinutes = Math.floor(totalShiftSec / 60);
+  const shiftRemSec = totalShiftSec % 60;
+  const shiftChronoDisplay = `${shiftMinutes}:${shiftRemSec.toString().padStart(2, '0')}`;
+  const shiftHumanDisplay = shiftRemSec > 0 ? `${shiftMinutes} min ${shiftRemSec}s` : `${shiftMinutes} minutes`;
 
   // Randomiser les missions entre les deux postes pour une variété maximale (10 à 20 duos)
   const handleRandomizeMissions = () => {
@@ -172,7 +176,7 @@ export const HomeLauncherView: React.FC<HomeLauncherViewProps> = ({
           </span>
           <span className="text-slate-600 hidden sm:inline">•</span>
           <span className="text-amber-300 font-bold hidden sm:inline">
-            ⏱️ {shiftMinutes}:00 CHRONO
+            ⏱️ {shiftChronoDisplay} CHRONO
           </span>
         </div>
 
@@ -193,7 +197,7 @@ export const HomeLauncherView: React.FC<HomeLauncherViewProps> = ({
         <p className="text-xs sm:text-base text-slate-300 max-w-2xl mx-auto font-sans mt-2 leading-relaxed">
           Le grand challenge de rapidité et traçabilité logistique en immersion physique.{' '}
           <strong className="text-white font-extrabold">
-            {shiftMinutes} minutes chrono
+            {shiftHumanDisplay} chrono
           </strong>{' '}
           pour flasher les emplacements, préparer les commandes et dominer le podium !
         </p>

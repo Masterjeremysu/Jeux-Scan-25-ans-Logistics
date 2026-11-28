@@ -185,10 +185,10 @@ export const PodiumView: React.FC<PodiumViewProps> = ({
     setIsSubmitting(false);
   };
 
-  // Export CSV
+  // Export CSV (UTF-8 BOM + séparateur ';' pour ouverture parfaite dans Excel FR)
   const handleExportCSV = () => {
     if (leaderboard.length === 0) return;
-    const headers = ['Rang', 'Nom Participant / Duo', 'Organisme / Role', 'Score', 'Temps', 'Missions', 'Precision'];
+    const headers = ['Rang', 'Nom Participant / Duo', 'Organisme / Rôle', 'Score', 'Temps', 'Missions', 'Précision'];
     const rows = leaderboard.map((s, idx) => [
       idx + 1,
       `"${s.name.replace(/"/g, '""')}"`,
@@ -198,14 +198,16 @@ export const PodiumView: React.FC<PodiumViewProps> = ({
       s.completed_missions || 1,
       `${s.accuracy || 100}%`
     ]);
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
+    const csvString = '\uFEFF' + [headers.join(';'), ...rows.map((r) => r.join(';'))].join('\r\n');
+    const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
+    link.setAttribute('href', url);
     link.setAttribute('download', `classement-25ans-gt-logistics-${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   // Clean duo string for presentation
@@ -234,7 +236,7 @@ export const PodiumView: React.FC<PodiumViewProps> = ({
             </div>
             <div>
               <span className="text-[10px] font-mono font-bold tracking-widest uppercase text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                ÉDITION 25 ANS • CEA GRENOBLE
+                ÉDITION 25 ANS • GT LOGISTICS
               </span>
               <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight mt-1">
                 TABLEAU D'HONNEUR & PODIUM OFFICIEL

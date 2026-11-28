@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { InventoryItem, WarehouseLocation } from '../types';
 import { resetInventoryToNominal } from '../services/supabaseClient';
+import { detectItemShelfLane } from '../services/autoLoopMissionGenerator';
 import { 
   Search, 
   MapPin, 
@@ -35,6 +36,7 @@ export const StockERPView: React.FC<StockERPViewProps> = ({
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [zoneFilter, setZoneFilter] = useState<'all' | 'poste-1' | 'poste-2' | 'on_table'>('all');
   const [localItems, setLocalItems] = useState<InventoryItem[]>(inventory);
   const [hasChanges, setHasChanges] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -98,6 +100,11 @@ export const StockERPView: React.FC<StockERPViewProps> = ({
     return ['all', ...Array.from(set).sort()];
   }, [localItems]);
 
+  const onTableTotalCount = useMemo(
+    () => localItems.reduce((acc, it) => acc + (it.onTableQty || 0), 0),
+    [localItems]
+  );
+
   const filtered = useMemo(() => {
     const q = searchTerm.toLowerCase().trim();
     return localItems.filter((item) => {
@@ -111,9 +118,15 @@ export const StockERPView: React.FC<StockERPViewProps> = ({
         (item.machinePdt && item.machinePdt.toLowerCase().includes(q)) ||
         (item.refEquipementier && item.refEquipementier.toLowerCase().includes(q));
       const matchesCat = selectedCategory === 'all' || item.category === selectedCategory;
-      return matchesSearch && matchesCat;
+      let matchesZone = true;
+      if (zoneFilter === 'on_table') {
+        matchesZone = (item.onTableQty || 0) > 0;
+      } else if (zoneFilter === 'poste-1' || zoneFilter === 'poste-2') {
+        matchesZone = detectItemShelfLane(item, locations).station === zoneFilter;
+      }
+      return matchesSearch && matchesCat && matchesZone;
     });
-  }, [localItems, searchTerm, selectedCategory]);
+  }, [localItems, searchTerm, selectedCategory, zoneFilter, locations]);
 
   // Ajouter un nouvel article
   const handleAddNewItem = () => {
@@ -347,6 +360,35 @@ export const StockERPView: React.FC<StockERPViewProps> = ({
               placeholder="Rechercher réf, SKU, emplacement..."
               className="bg-white border border-slate-300 pl-9 pr-3 py-1.5 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500 w-56 sm:w-64 shadow-sm"
             />
+          </div>
+
+          {/* Filtre rapide Étagère A / Étagère B / Sur Table */}
+          <div className="flex items-center space-x-1 bg-slate-800/80 p-1 rounded-xl border border-slate-700 text-xs">
+            {[
+              { id: 'all' as const, label: 'Toutes Zones' },
+              { id: 'poste-1' as const, label: 'Étagère A' },
+              { id: 'poste-2' as const, label: 'Étagère B' },
+              { id: 'on_table' as const, label: `📦 Sur Table (${onTableTotalCount})` }
+            ].map((z) => (
+              <button
+                key={z.id}
+                type="button"
+                onClick={() => setZoneFilter(z.id)}
+                className={`px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer ${
+                  zoneFilter === z.id
+                    ? z.id === 'on_table'
+                      ? 'bg-amber-500 text-slate-950 shadow-sm'
+                      : z.id === 'poste-1'
+                      ? 'bg-sky-500 text-white shadow-sm'
+                      : z.id === 'poste-2'
+                      ? 'bg-orange-500 text-white shadow-sm'
+                      : 'bg-blue-600 text-white shadow-sm'
+                    : 'text-slate-300 hover:text-white hover:bg-slate-700/60'
+                }`}
+              >
+                {z.label}
+              </button>
+            ))}
           </div>
 
           {/* Category Filter */}
