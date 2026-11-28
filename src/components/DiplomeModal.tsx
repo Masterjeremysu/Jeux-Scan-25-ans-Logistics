@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { toPng } from 'html-to-image';
 import { OperatorProfile, AppConfig } from '../types';
-import { Award, Printer, X, Download, Mail } from 'lucide-react';
+import { Award, Printer, X, Download, Mail, Pencil } from 'lucide-react';
 import { showToast } from './ToastNotification';
 
 interface DiplomeModalProps {
@@ -28,10 +28,18 @@ export const DiplomeModal: React.FC<DiplomeModalProps> = ({
   const [orientation, setOrientation] = useState<'landscape' | 'portrait'>('landscape');
   const [isExporting, setIsExporting] = useState(false);
   const [hasDownloadedPng, setHasDownloadedPng] = useState(false);
+  const [isEditingNames, setIsEditingNames] = useState(false);
+  const [editedGuest, setEditedGuest] = useState('');
+  const [editedCollab, setEditedCollab] = useState('');
 
   useEffect(() => {
-    if (isOpen) setHasDownloadedPng(false);
-  }, [isOpen, guestName, operator.score]);
+    if (isOpen) {
+      setHasDownloadedPng(false);
+      setIsEditingNames(false);
+      setEditedGuest('');
+      setEditedCollab('');
+    }
+  }, [isOpen, guestName, collaboratorName, operator.score]);
 
   useEffect(() => {
     if (isOpen) {
@@ -65,20 +73,22 @@ export const DiplomeModal: React.FC<DiplomeModalProps> = ({
   const logoSrc = appConfig?.customLogoUrl || '/logo-gt-25ans.png';
 
   const rawGuest = guestName || operator.name || "Invité d'Honneur";
-  const cleanGuest =
+  const defaultCleanGuest =
     rawGuest
       .replace(/\(Invité\)/gi, '')
       .replace(/Client/gi, '')
       .replace(/^Duo\s+/i, '')
       .trim() || "Invité d'Honneur";
+  const cleanGuest = editedGuest.trim() || defaultCleanGuest;
 
   const rawCollab = collaboratorName || 'Collaborateur GT';
-  const cleanCollab =
+  const defaultCleanCollab =
     rawCollab
       .replace(/\(GT\)/gi, '')
       .replace(/\(CEA\)/gi, '')
       .replace(/Agent/gi, '')
       .trim() || 'Collaborateur GT';
+  const cleanCollab = editedCollab.trim() || defaultCleanCollab;
 
   const stationLabel = stationName || 'Poste 1 (Étagère A)';
   const podiumUrl = `${(appConfig?.publicUrl || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/$/, '')}/#podium`;
@@ -177,6 +187,26 @@ export const DiplomeModal: React.FC<DiplomeModalProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                if (!isEditingNames) {
+                  setEditedGuest(cleanGuest);
+                  setEditedCollab(cleanCollab);
+                }
+                setIsEditingNames((v) => !v);
+              }}
+              className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-all ${
+                isEditingNames
+                  ? 'bg-amber-500 text-slate-950 border-amber-400'
+                  : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
+              }`}
+              title="Corriger rapidement l'orthographe du prénom avant impression ou envoi"
+            >
+              <Pencil className="w-3.5 h-3.5" />
+              <span>Corriger noms</span>
+            </button>
+
             <div className="flex items-center bg-slate-800 rounded-xl p-1 border border-slate-700 text-xs">
               <button
                 type="button"
@@ -242,6 +272,49 @@ export const DiplomeModal: React.FC<DiplomeModalProps> = ({
             </button>
           </div>
         </div>
+
+        {/* Barre de correction rapide des noms (écran uniquement, jamais imprimée) */}
+        {isEditingNames && (
+          <div className="no-print mb-4 p-3 rounded-2xl bg-slate-800/90 border border-amber-500/40 flex flex-wrap items-end gap-3">
+            <div className="flex-1 min-w-[180px]">
+              <label className="block text-[10px] font-mono uppercase text-amber-300 font-bold mb-1">
+                Prénom / Nom de l'Invité :
+              </label>
+              <input
+                type="text"
+                value={editedGuest}
+                onChange={(e) => {
+                  setEditedGuest(e.target.value);
+                  setHasDownloadedPng(false);
+                }}
+                placeholder={defaultCleanGuest}
+                className="w-full bg-slate-950 border border-slate-700 focus:border-amber-400 rounded-xl px-3 py-1.5 text-xs font-bold text-white focus:outline-none"
+              />
+            </div>
+            <div className="flex-1 min-w-[180px]">
+              <label className="block text-[10px] font-mono uppercase text-sky-300 font-bold mb-1">
+                Collaborateur GT :
+              </label>
+              <input
+                type="text"
+                value={editedCollab}
+                onChange={(e) => {
+                  setEditedCollab(e.target.value);
+                  setHasDownloadedPng(false);
+                }}
+                placeholder={defaultCleanCollab}
+                className="w-full bg-slate-950 border border-slate-700 focus:border-sky-400 rounded-xl px-3 py-1.5 text-xs font-bold text-white focus:outline-none"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsEditingNames(false)}
+              className="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer"
+            >
+              OK
+            </button>
+          </div>
+        )}
 
         {/* ========================================================
             OFFICIAL CORPORATE GT LOGISTICS CERTIFICATE (25 ANS)

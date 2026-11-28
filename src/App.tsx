@@ -2360,6 +2360,7 @@ export const App: React.FC = () => {
         {currentView === 'podium' && (
           <PodiumView
             currentOperator={operator}
+            appConfig={appConfig}
             onUpdateOperatorName={(name, company) => {
               setOperator((prev) => ({ ...prev, name, companyOrRole: company }));
             }}
