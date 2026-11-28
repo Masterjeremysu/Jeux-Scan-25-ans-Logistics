@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { toPng } from 'html-to-image';
 import { OperatorProfile, AppConfig } from '../types';
 import { Award, Printer, X, Download, Mail } from 'lucide-react';
+import { showToast } from './ToastNotification';
 
 interface DiplomeModalProps {
   isOpen: boolean;
@@ -26,6 +27,11 @@ export const DiplomeModal: React.FC<DiplomeModalProps> = ({
 }) => {
   const [orientation, setOrientation] = useState<'landscape' | 'portrait'>('landscape');
   const [isExporting, setIsExporting] = useState(false);
+  const [hasDownloadedPng, setHasDownloadedPng] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) setHasDownloadedPng(false);
+  }, [isOpen, guestName, operator.score]);
 
   useEffect(() => {
     if (isOpen) {
@@ -106,6 +112,7 @@ export const DiplomeModal: React.FC<DiplomeModalProps> = ({
       link.download = `Diplome_GT_Logistics_25ans_${cleanGuest.replace(/[^a-zA-Z0-9À-ÿ_-]+/g, '_')}.png`;
       link.href = dataUrl;
       link.click();
+      setHasDownloadedPng(true);
     } catch (err) {
       console.warn('Erreur lors du téléchargement du diplôme :', err);
     } finally {
@@ -113,7 +120,17 @@ export const DiplomeModal: React.FC<DiplomeModalProps> = ({
     }
   };
 
-  const handlePrepareEmail = () => {
+  const handlePrepareEmail = async () => {
+    // Télécharger automatiquement le PNG HD avant d'ouvrir le mail (zéro oubli de pièce jointe !)
+    if (!hasDownloadedPng) {
+      await handleDownloadImage();
+      showToast({
+        title: '📎 Diplôme PNG téléchargé !',
+        message: 'Glissez le fichier téléchargé en pièce jointe du mail qui s\'ouvre.',
+        type: 'info',
+        duration: 1600
+      });
+    }
     const subject = encodeURIComponent(`Votre Diplôme Officiel — 25 Ans GT Logistics (${cleanGuest})`);
     const body = encodeURIComponent(
       `Bonjour ${cleanGuest},\n\n` +

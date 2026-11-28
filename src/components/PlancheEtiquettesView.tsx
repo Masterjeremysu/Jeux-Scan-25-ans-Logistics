@@ -13,7 +13,8 @@ import {
   Square,
   QrCode,
   ScanBarcode,
-  AlertTriangle
+  AlertTriangle,
+  Search
 } from 'lucide-react';
 import { GtStockLabel, BarcodeSymbology, sanitizeForCode128 } from './GtStockLabel';
 
@@ -59,6 +60,7 @@ export const PlancheEtiquettesView: React.FC<PlancheEtiquettesViewProps> = ({
   onOpenGoldenTicket
 }) => {
   const [filterType, setFilterType] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState<string>('');
   const [printerMode, setPrinterMode] = useState<'a4' | 'zebra'>('zebra');
   const [a4Columns, setA4Columns] = useState<2 | 3>(2); // 2 colonnes par défaut en A4 = codes longs 100% scannables
   const [symbology, setSymbology] = useState<BarcodeSymbology>('qr'); // QR Code 2D par défaut : 100% scannable + étiquette design avec le nom
@@ -171,15 +173,25 @@ export const PlancheEtiquettesView: React.FC<PlancheEtiquettesViewProps> = ({
   }, [locations, inventory, missions, distractions, goldenTicketBarcode]);
 
   const items = useMemo(() => {
-    if (filterType === 'all') return allItems;
+    let base = allItems;
     if (filterType === 'package_dock') {
-      return allItems.filter((i) => i.type === 'package' || i.type === 'dock');
+      base = allItems.filter((i) => i.type === 'package' || i.type === 'dock');
+    } else if (filterType === 'golden_ticket') {
+      base = allItems.filter((i) => i.type === 'golden_ticket' || i.code === 'ART-GT25-VIP');
+    } else if (filterType !== 'all') {
+      base = allItems.filter((i) => i.type === filterType);
     }
-    if (filterType === 'golden_ticket') {
-      return allItems.filter((i) => i.type === 'golden_ticket' || i.code === 'ART-GT25-VIP');
-    }
-    return allItems.filter((i) => i.type === filterType);
-  }, [allItems, filterType]);
+
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return base;
+    return base.filter(
+      (i) =>
+        i.code.toLowerCase().includes(q) ||
+        i.label.toLowerCase().includes(q) ||
+        (i.lrCode && i.lrCode.toLowerCase().includes(q)) ||
+        (i.crLabel && i.crLabel.toLowerCase().includes(q))
+    );
+  }, [allItems, filterType, searchQuery]);
 
   // Counts by type
   const counts = useMemo(() => {
@@ -508,6 +520,28 @@ export const PlancheEtiquettesView: React.FC<PlancheEtiquettesViewProps> = ({
                   <span>Code-128 Classique</span>
                 </button>
               </div>
+            </div>
+
+            {/* Recherche rapide d'étiquette (réimpression urgence Jour J en 2 secondes) */}
+            <div className="relative w-full lg:w-72">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Rechercher une étiquette (nom, code, bac)..."
+                className="w-full bg-white border border-slate-300 focus:border-blue-600 rounded-xl pl-9 pr-8 py-1.5 text-xs font-mono text-slate-900 placeholder:text-slate-400 focus:outline-none shadow-xs"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  title="Effacer la recherche"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
 
             {longCodesCount > 0 && symbology === 'code128' && (
