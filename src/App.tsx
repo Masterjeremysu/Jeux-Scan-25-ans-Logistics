@@ -2401,21 +2401,48 @@ export const App: React.FC = () => {
         </Suspense>
       </main>
 
-      {/* Celebration Diploma Modal (lazy-loaded uniquement à l'ouverture) */}
-      {isDiplomeOpen && (
-        <Suspense fallback={null}>
-          <DiplomeModal
-            isOpen={isDiplomeOpen}
-            onClose={() => setIsDiplomeOpen(false)}
-            operator={operator}
-            collaboratorName={operatorCea}
-            guestName={clientGuest}
-            stationName={stationName}
-            appConfig={appConfig}
-            hasGoldenTicket={hasFoundGoldenTicket}
-          />
-        </Suspense>
-      )}
+      {/* Celebration Diploma Modal (lazy-loaded uniquement à l'ouverture — synchronisé avec le vrai score live de la Zebra !) */}
+      {isDiplomeOpen && (() => {
+        const myLiveSt = liveStations.find((s) => s.station_id === stationId);
+        const bestLiveSt =
+          myLiveSt && (myLiveSt.score || 0) > 0
+            ? myLiveSt
+            : [...liveStations].sort((a, b) => (b.score || 0) - (a.score || 0))[0];
+        const effectiveScore = Math.max(operator.score, bestLiveSt?.score || 0);
+        const effectiveGuest =
+          operator.score > 0
+            ? clientGuest
+            : (bestLiveSt?.client_guest && bestLiveSt.client_guest !== 'En attente...'
+                ? bestLiveSt.client_guest
+                : clientGuest);
+        const effectiveCollab =
+          operator.score > 0
+            ? operatorCea
+            : (bestLiveSt?.operator_cea || operatorCea);
+        const effectiveStationName =
+          operator.score > 0
+            ? stationName
+            : (bestLiveSt?.station_name || stationName);
+
+        return (
+          <Suspense fallback={null}>
+            <DiplomeModal
+              isOpen={isDiplomeOpen}
+              onClose={() => setIsDiplomeOpen(false)}
+              operator={{
+                ...operator,
+                score: effectiveScore,
+                name: effectiveGuest
+              }}
+              collaboratorName={effectiveCollab}
+              guestName={effectiveGuest}
+              stationName={effectiveStationName}
+              appConfig={appConfig}
+              hasGoldenTicket={hasFoundGoldenTicket}
+            />
+          </Suspense>
+        );
+      })()}
 
       {/* Easter Egg Golden Ticket 25 Ans Modal (Édition Jubilé d'Or GT Logistics) */}
       {isGoldenTicketOpen && (
