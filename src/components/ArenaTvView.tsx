@@ -704,7 +704,7 @@ export const ArenaTvView: React.FC<ArenaTvViewProps> = ({
                 GRANDE ARÈNE DUEL
               </span>
               <span className="flex items-center gap-1.5 text-[10px] font-black uppercase font-mono px-2.5 py-0.5 rounded-full bg-red-600 text-white shadow-md shadow-red-600/30">
-                <span className="w-2 h-2 rounded-full bg-white animate-ping"></span>
+                <span className="w-2 h-2 rounded-full bg-white shadow-[0_0_6px_#ffffff]"></span>
                 <span>DIRECT 55"</span>
               </span>
             </div>
@@ -909,7 +909,7 @@ export const ArenaTvView: React.FC<ArenaTvViewProps> = ({
           <div>
             <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-sky-500/20">
               <div className="flex items-center gap-2">
-                <span className="w-3 h-3 rounded-full bg-sky-400 animate-ping"></span>
+                <span className="w-3 h-3 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]"></span>
                 <span className="font-display font-black text-sm sm:text-base text-sky-400 tracking-wider uppercase">
                   POSTE 1 • DUO BLEU
                 </span>
@@ -971,7 +971,7 @@ export const ArenaTvView: React.FC<ArenaTvViewProps> = ({
                         {isDone ? (
                           <Check className="w-3 h-3 text-emerald-400 shrink-0" />
                         ) : isCurrent ? (
-                          <span className="w-2 h-2 rounded-full bg-sky-400 animate-ping shrink-0" />
+                          <span className="w-2 h-2 rounded-full bg-sky-400 shrink-0" />
                         ) : (
                           <Clock className="w-2.5 h-2.5 text-slate-500 shrink-0" />
                         )}
@@ -1086,7 +1086,7 @@ export const ArenaTvView: React.FC<ArenaTvViewProps> = ({
                     }`}
                   >
                     {(isStation1Finished || isPassed) && <Check className="w-3 h-3 shrink-0 text-emerald-400" />}
-                    {isCurrent && <span className="w-2 h-2 rounded-full bg-slate-950 animate-ping shrink-0" />}
+                    {isCurrent && <span className="w-2 h-2 rounded-full bg-slate-950 shrink-0" />}
                     <span className="truncate">{step}</span>
                   </div>
                 );
@@ -1170,7 +1170,7 @@ export const ArenaTvView: React.FC<ArenaTvViewProps> = ({
           <div>
             <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-amber-500/20">
               <div className="flex items-center gap-2">
-                <span className="w-3 h-3 rounded-full bg-amber-400 animate-ping"></span>
+                <span className="w-3 h-3 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24]"></span>
                 <span className="font-display font-black text-sm sm:text-base text-amber-400 tracking-wider uppercase">
                   POSTE 2 • DUO ORANGE
                 </span>
@@ -1232,7 +1232,7 @@ export const ArenaTvView: React.FC<ArenaTvViewProps> = ({
                         {isDone ? (
                           <Check className="w-3 h-3 text-emerald-400 shrink-0" />
                         ) : isCurrent ? (
-                          <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping shrink-0" />
+                          <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
                         ) : (
                           <Clock className="w-2.5 h-2.5 text-slate-500 shrink-0" />
                         )}
@@ -1347,7 +1347,7 @@ export const ArenaTvView: React.FC<ArenaTvViewProps> = ({
                     }`}
                   >
                     {(isStation2Finished || isPassed) && <Check className="w-3 h-3 shrink-0 text-emerald-400" />}
-                    {isCurrent && <span className="w-2 h-2 rounded-full bg-slate-950 animate-ping shrink-0" />}
+                    {isCurrent && <span className="w-2 h-2 rounded-full bg-slate-950 shrink-0" />}
                     <span className="truncate">{step}</span>
                   </div>
                 );

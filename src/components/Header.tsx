@@ -80,7 +80,7 @@ export const Header: React.FC<HeaderProps> = ({
   ];
 
   return (
-    <header className="no-print bg-[#060d1e]/95 backdrop-blur-xl text-white px-3 sm:px-5 py-2 flex items-center justify-between gap-3 select-none sticky top-0 z-40 relative">
+    <header className="no-print bg-[#060d1e] text-white px-3 sm:px-5 py-2 flex items-center justify-between gap-3 select-none sticky top-0 z-40 relative">
       {/* Subtle Luminous Gradient Bottom Accent Line */}
       <div className="absolute bottom-0 inset-x-0 h-[2px] bg-gradient-to-r from-sky-500/40 via-red-600 to-amber-500/50 pointer-events-none" />
 
@@ -141,7 +141,7 @@ export const Header: React.FC<HeaderProps> = ({
               <span className="tracking-tight">{item.label}</span>
               {item.isLive && (
                 <span className="inline-flex items-center gap-1 text-[9px] font-mono font-black uppercase px-1.5 py-0.5 rounded-full bg-rose-600/90 text-white leading-none shrink-0">
-                  <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-white shadow-[0_0_6px_#ffffff]" />
                   LIVE
                 </span>
               )}

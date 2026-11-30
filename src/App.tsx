@@ -1,14 +1,14 @@
 import React, { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import { ViewMode, InventoryItem, Mission, ScanLog, OperatorProfile, AppConfig, DuoStation, Distraction, LiveHazard, WarehouseLocation } from './types';
 import { Header } from './components/Header';
-import { DiplomeModal } from './components/DiplomeModal';
-import { GoldenTicketModal } from './components/GoldenTicketModal';
 import { ZebraPlayView } from './components/ZebraPlayView';
 import { SplashBootScreen } from './components/SplashBootScreen';
 import { ToastContainer, showToast } from './components/ToastNotification';
 
-// Lazy-load des vues lourdes (Admin, Arène TV, ERP, Impression, Podium, Accueil) :
-// Les scannettes Zebra (#play) ne téléchargent plus le code de l'Admin, de la TV ni d'Excel/PDF -> démarrage ultra-rapide !
+// Lazy-load des vues lourdes et modales secondaires (Admin, Arène TV, ERP, Impression, Podium, Accueil, Diplôme, Ticket d'Or) :
+// Les scannettes Zebra (#play) démarrent 2× plus vite et ne chargent jamais html-to-image, jsbarcode ni l'Admin !
+const DiplomeModal = React.lazy(() => import('./components/DiplomeModal').then((m) => ({ default: m.DiplomeModal })));
+const GoldenTicketModal = React.lazy(() => import('./components/GoldenTicketModal').then((m) => ({ default: m.GoldenTicketModal })));
 const PosteOperateurView = React.lazy(() => import('./components/PosteOperateurView').then((m) => ({ default: m.PosteOperateurView })));
 const StockERPView = React.lazy(() => import('./components/StockERPView').then((m) => ({ default: m.StockERPView })));
 const PlancheEtiquettesView = React.lazy(() => import('./components/PlancheEtiquettesView').then((m) => ({ default: m.PlancheEtiquettesView })));
@@ -2243,12 +2243,16 @@ export const App: React.FC = () => {
           onSetWaitingForTv={handleZebraSetWaitingForTv}
         />
 
-        {/* Easter Egg Golden Ticket 25 Ans Modal (aussi actif sur les Zebra !) */}
-        <GoldenTicketModal
-          isOpen={isGoldenTicketOpen}
-          duoName={`${clientGuest} (avec ${operatorCea})`}
-          onClose={() => setIsGoldenTicketOpen(false)}
-        />
+        {/* Easter Egg Golden Ticket 25 Ans Modal (lazy-loaded uniquement à la découverte !) */}
+        {isGoldenTicketOpen && (
+          <Suspense fallback={null}>
+            <GoldenTicketModal
+              isOpen={isGoldenTicketOpen}
+              duoName={`${clientGuest} (avec ${operatorCea})`}
+              onClose={() => setIsGoldenTicketOpen(false)}
+            />
+          </Suspense>
+        )}
 
         {/* Global Toast Notifications (aussi visibles sur les Zebra !) */}
         <ToastContainer />
@@ -2383,24 +2387,32 @@ export const App: React.FC = () => {
         </Suspense>
       </main>
 
-      {/* Celebration Diploma Modal */}
-      <DiplomeModal
-        isOpen={isDiplomeOpen}
-        onClose={() => setIsDiplomeOpen(false)}
-        operator={operator}
-        collaboratorName={operatorCea}
-        guestName={clientGuest}
-        stationName={stationName}
-        appConfig={appConfig}
-        hasGoldenTicket={hasFoundGoldenTicket}
-      />
+      {/* Celebration Diploma Modal (lazy-loaded uniquement à l'ouverture) */}
+      {isDiplomeOpen && (
+        <Suspense fallback={null}>
+          <DiplomeModal
+            isOpen={isDiplomeOpen}
+            onClose={() => setIsDiplomeOpen(false)}
+            operator={operator}
+            collaboratorName={operatorCea}
+            guestName={clientGuest}
+            stationName={stationName}
+            appConfig={appConfig}
+            hasGoldenTicket={hasFoundGoldenTicket}
+          />
+        </Suspense>
+      )}
 
       {/* Easter Egg Golden Ticket 25 Ans Modal (Édition Jubilé d'Or GT Logistics) */}
-      <GoldenTicketModal
-        isOpen={isGoldenTicketOpen}
-        duoName={`${clientGuest} (avec ${operatorCea})`}
-        onClose={() => setIsGoldenTicketOpen(false)}
-      />
+      {isGoldenTicketOpen && (
+        <Suspense fallback={null}>
+          <GoldenTicketModal
+            isOpen={isGoldenTicketOpen}
+            duoName={`${clientGuest} (avec ${operatorCea})`}
+            onClose={() => setIsGoldenTicketOpen(false)}
+          />
+        </Suspense>
+      )}
 
       {/* Global Toast Notifications (Bottom Right) */}
       <ToastContainer />

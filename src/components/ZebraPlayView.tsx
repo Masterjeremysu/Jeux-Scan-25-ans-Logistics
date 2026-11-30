@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, Suspense } from 'react';
 import { Mission, DuoStation, LiveHazard, InventoryItem } from '../types';
 import { 
   CheckCircle2, 
@@ -24,7 +24,11 @@ import {
   Trophy
 } from 'lucide-react';
 import { barcodeListener } from '../services/barcodeListener';
-import { CameraScannerModal } from './CameraScannerModal';
+
+// Lazy-load de la caméra (html5-qrcode ~350 Ko) uniquement quand le joueur appuie sur le bouton Caméra
+const CameraScannerModal = React.lazy(() =>
+  import('./CameraScannerModal').then((m) => ({ default: m.CameraScannerModal }))
+);
 
 interface ZebraPlayViewProps {
   stationId: string;
@@ -283,8 +287,8 @@ export const ZebraPlayView: React.FC<ZebraPlayViewProps> = ({
             <span className="text-xs font-bold text-white block truncate">
               {operatorCea} 🤝 {clientGuest}
             </span>
-            <span className={`text-[10px] font-mono flex items-center gap-1 ${isOnline ? 'text-emerald-300' : 'text-rose-400 animate-pulse'}`}>
-              <span className={`w-1.5 h-1.5 rounded-full inline-block ${isOnline ? 'bg-emerald-400 animate-ping' : 'bg-rose-500'}`} />
+            <span className={`text-[10px] font-mono flex items-center gap-1 ${isOnline ? 'text-emerald-300' : 'text-rose-400'}`}>
+              <span className={`w-1.5 h-1.5 rounded-full inline-block ${isOnline ? 'bg-emerald-400 shadow-[0_0_6px_#34d399]' : 'bg-rose-500'}`} />
               <span>{isOnline ? 'Connecté en direct' : 'Hors-ligne (Reconnexion...)'}</span>
             </span>
           </div>
@@ -430,7 +434,7 @@ export const ZebraPlayView: React.FC<ZebraPlayViewProps> = ({
             </div>
 
             <div className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-mono font-bold border ${isOnline ? 'bg-emerald-50 border-emerald-300 text-emerald-800' : 'bg-rose-50 border-rose-300 text-rose-800'}`}>
-              <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-500 animate-ping' : 'bg-rose-500'}`} />
+              <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-rose-500'}`} />
               <span>{isOnline ? 'Synchronisé en direct' : 'Reconnexion Wi-Fi...'}</span>
             </div>
 
@@ -944,14 +948,18 @@ export const ZebraPlayView: React.FC<ZebraPlayViewProps> = ({
         )}
       </footer>
 
-      {/* CAMERA SCANNER MODAL */}
-      <CameraScannerModal
-        isOpen={isCameraOpen}
-        onClose={() => setIsCameraOpen(false)}
-        onScan={(code) => triggerScan(code)}
-        expectedCodeHint={activeHazard ? activeHazard.expected_barcode : currentStep?.expectedBarcode}
-        expectedLabelHint={activeHazard ? activeHazard.title : displayTargetLabel}
-      />
+      {/* CAMERA SCANNER MODAL (Lazy-loaded uniquement à l'ouverture) */}
+      {isCameraOpen && (
+        <Suspense fallback={null}>
+          <CameraScannerModal
+            isOpen={isCameraOpen}
+            onClose={() => setIsCameraOpen(false)}
+            onScan={(code) => triggerScan(code)}
+            expectedCodeHint={activeHazard ? activeHazard.expected_barcode : currentStep?.expectedBarcode}
+            expectedLabelHint={activeHazard ? activeHazard.title : displayTargetLabel}
+          />
+        </Suspense>
+      )}
 
       {/* PROCHAIN DUO / ENCHAÎNEMENT RAPIDE MODAL (ZEBRA STANDALONE) */}
       {isNextDuoModalOpen && (
