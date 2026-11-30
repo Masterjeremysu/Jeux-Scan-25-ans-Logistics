@@ -243,6 +243,139 @@ export const PlancheEtiquettesView: React.FC<PlancheEtiquettesViewProps> = ({
     [items]
   );
 
+  // Impression directe de 2 affiches A4 Paysage corporate (ÉTAGÈRE A Bleu & ÉTAGÈRE B Orange)
+  const handlePrintShelfPosters = () => {
+    const win = window.open('', '_blank', 'width=1100,height=780');
+    if (!win) {
+      alert('Autorisez les fenêtres pop-up pour imprimer les affiches A4 Étagère A & B.');
+      return;
+    }
+    const logoUrl = `${window.location.origin}/logo-gt-25ans.png`;
+    const html = `<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <title>Affiches Stand A4 — Étagère A & Étagère B (GT Logistics 25 Ans)</title>
+  <style>
+    @page { size: A4 landscape; margin: 10mm; }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: #f1f5f9; }
+    .toolbar { position: sticky; top: 0; z-index: 10; background: #0c1e3a; color: #fff; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .toolbar button { background: #f59e0b; color: #0f172a; border: none; padding: 10px 18px; border-radius: 10px; font-weight: 900; font-size: 14px; cursor: pointer; }
+    .poster {
+      width: 277mm; height: 190mm; margin: 16px auto; background: #ffffff;
+      border: 4px solid #0c1e3a; border-radius: 18px; overflow: hidden;
+      display: flex; flex-direction: column; justify-content: space-between;
+      page-break-after: always; break-after: page; position: relative;
+      box-shadow: 0 20px 40px rgba(15, 23, 42, 0.15);
+    }
+    .poster:last-of-type { page-break-after: auto; break-after: auto; }
+    .top-bar {
+      background: #0c1e3a; color: #ffffff; padding: 18px 28px;
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 6px solid #e30613;
+    }
+    .brand { display: flex; align-items: center; gap: 16px; }
+    .logo-wrap { width: 72px; height: 72px; border-radius: 50%; background: #fff; padding: 4px; display: flex; align-items: center; justify-content: center; }
+    .logo-wrap img { width: 100%; height: 100%; object-fit: contain; border-radius: 50%; }
+    .brand-title { font-size: 26px; font-weight: 900; letter-spacing: 1px; }
+    .brand-sub { font-size: 13px; color: #cbd5e1; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; margin-top: 2px; }
+    .edition-pill { background: #f59e0b; color: #0c1e3a; font-weight: 900; font-size: 15px; padding: 8px 18px; border-radius: 999px; letter-spacing: 1.5px; text-transform: uppercase; }
+    .center {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 20px 32px; text-align: center;
+    }
+    .team-badge {
+      display: inline-block; font-size: 26px; font-weight: 900; letter-spacing: 3px;
+      text-transform: uppercase; padding: 12px 34px; border-radius: 999px; color: #ffffff;
+      margin-bottom: 18px;
+    }
+    .shelf-title {
+      font-size: 128px; font-weight: 900; line-height: 1; letter-spacing: -2px;
+      color: #0c1e3a; text-transform: uppercase;
+    }
+    .shelf-sub {
+      margin-top: 18px; font-size: 24px; font-weight: 800; color: #334155;
+      letter-spacing: 1px;
+    }
+    .footer {
+      padding: 14px 28px; display: flex; align-items: center; justify-content: space-between;
+      font-size: 14px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase;
+      color: #ffffff;
+    }
+    .theme-a .team-badge, .theme-a .footer { background: #0284c7; }
+    .theme-a .accent-letter { color: #0284c7; }
+    .theme-b .team-badge, .theme-b .footer { background: #ea580c; }
+    .theme-b .accent-letter { color: #ea580c; }
+    @media print {
+      body { background: #ffffff; }
+      .toolbar { display: none !important; }
+      .poster { margin: 0; box-shadow: none; width: 100%; height: 188mm; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <div><strong>🖨️ Affiches Stand A4 Paysage (2 pages : Étagère A Bleu & Étagère B Orange)</strong> — Activez « Graphiques d'arrière-plan » lors de l'impression.</div>
+    <button onclick="window.print()">🖨️ Imprimer les 2 Affiches A4</button>
+  </div>
+
+  <section class="poster theme-a">
+    <header class="top-bar">
+      <div class="brand">
+        <div class="logo-wrap"><img src="${logoUrl}" alt="GT Logistics 25 Ans" /></div>
+        <div>
+          <div class="brand-title">GT LOGISTICS</div>
+          <div class="brand-sub">Le Grand Défi Logistique • Stand Officiel</div>
+        </div>
+      </div>
+      <div class="edition-pill">ÉDITION 25 ANS</div>
+    </header>
+    <main class="center">
+      <div class="team-badge">🔵 POSTE 1 • ÉQUIPE BLEUE</div>
+      <div class="shelf-title">ÉTAGÈRE <span class="accent-letter">A</span></div>
+      <div class="shelf-sub">Zone dédiée Scannette A (Poste 1 Bleu) • 0 Collision</div>
+    </main>
+    <footer class="footer">
+      <span>RAYONNAGE A • PICKING • RANGEMENT • CONTRÔLE</span>
+      <span>GT LOGISTICS • 25 ANS</span>
+    </footer>
+  </section>
+
+  <section class="poster theme-b">
+    <header class="top-bar">
+      <div class="brand">
+        <div class="logo-wrap"><img src="${logoUrl}" alt="GT Logistics 25 Ans" /></div>
+        <div>
+          <div class="brand-title">GT LOGISTICS</div>
+          <div class="brand-sub">Le Grand Défi Logistique • Stand Officiel</div>
+        </div>
+      </div>
+      <div class="edition-pill">ÉDITION 25 ANS</div>
+    </header>
+    <main class="center">
+      <div class="team-badge">🟠 POSTE 2 • ÉQUIPE ORANGE</div>
+      <div class="shelf-title">ÉTAGÈRE <span class="accent-letter">B</span></div>
+      <div class="shelf-sub">Zone dédiée Scannette B (Poste 2 Orange) • 0 Collision</div>
+    </main>
+    <footer class="footer">
+      <span>RAYONNAGE B • PICKING • RANGEMENT • CONTRÔLE</span>
+      <span>GT LOGISTICS • 25 ANS</span>
+    </footer>
+  </section>
+
+  <script>
+    window.addEventListener('load', () => {
+      setTimeout(() => window.print(), 350);
+    });
+  </script>
+</body>
+</html>`;
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+  };
+
   const handlePrintSheet = (type?: string) => {
     if (type) {
       setFilterType(type);
@@ -376,8 +509,18 @@ export const PlancheEtiquettesView: React.FC<PlancheEtiquettesViewProps> = ({
             </p>
           </div>
 
-          {/* Main Print Button */}
-          <div className="flex items-center gap-2.5">
+          {/* Main Print Buttons */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handlePrintShelfPosters}
+              className="px-4 py-2.5 rounded-xl bg-[#0c1e3a] hover:bg-[#16325c] text-white font-black text-xs sm:text-sm shadow-md transition-all flex items-center space-x-2 cursor-pointer border border-slate-700"
+              title="Imprimer 2 grandes affiches A4 couleur : ÉTAGÈRE A (Bleu) et ÉTAGÈRE B (Orange)"
+            >
+              <Printer className="w-4 h-4 text-sky-400" />
+              <span>Affiches Stand A4 (Étagère A & B)</span>
+            </button>
+
             <button
               onClick={() => handlePrintSheet()}
               disabled={effectivePrintCount === 0}
