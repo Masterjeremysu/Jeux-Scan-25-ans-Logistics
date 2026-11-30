@@ -243,19 +243,26 @@ export const PlancheEtiquettesView: React.FC<PlancheEtiquettesViewProps> = ({
     [items]
   );
 
-  // Impression directe de 2 affiches A4 Paysage corporate (ÉTAGÈRE A Bleu & ÉTAGÈRE B Orange)
+  // Impression directe de 4 affiches A4 Paysage corporate (ÉTAGÈRE A, ÉTAGÈRE B, LIVRAISON + QR, COLLECTE + QR)
   const handlePrintShelfPosters = () => {
-    const win = window.open('', '_blank', 'width=1100,height=780');
+    const win = window.open('', '_blank', 'width=1150,height=800');
     if (!win) {
-      alert('Autorisez les fenêtres pop-up pour imprimer les affiches A4 Étagère A & B.');
+      alert('Autorisez les fenêtres pop-up pour imprimer les 4 affiches A4 du stand.');
       return;
     }
     const logoUrl = `${window.location.origin}/logo-gt-25ans.png`;
+    const deliveryLoc = locations.find((l) => /livraison/i.test(`${l.barcode} ${l.label}`));
+    const collectLoc = locations.find((l) => /collecte/i.test(`${l.barcode} ${l.label}`));
+    const deliveryCode = deliveryLoc?.barcode || 'LOC-ETAGERE-LIVRAISON';
+    const collectCode = collectLoc?.barcode || 'LOC-ETAGERE-COLLECTE';
+    const deliveryQrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=360x360&ecc=M&margin=10&data=${encodeURIComponent(deliveryCode)}`;
+    const collectQrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=360x360&ecc=M&margin=10&data=${encodeURIComponent(collectCode)}`;
+
     const html = `<!DOCTYPE html>
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <title>Affiches Stand A4 — Étagère A & Étagère B (GT Logistics 25 Ans)</title>
+  <title>Affiches Stand A4 — Étagères A/B & Tables Livraison/Collecte (GT Logistics 25 Ans)</title>
   <style>
     @page { size: A4 landscape; margin: 10mm; }
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
@@ -285,18 +292,38 @@ export const PlancheEtiquettesView: React.FC<PlancheEtiquettesViewProps> = ({
       flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
       padding: 20px 32px; text-align: center;
     }
+    .center-qr {
+      flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 32px;
+      padding: 22px 44px;
+    }
+    .qr-text { flex: 1; text-align: left; }
+    .qr-card {
+      background: #ffffff; border: 4px solid #0c1e3a; border-radius: 20px; padding: 14px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.12);
+    }
+    .qr-card img { width: 220px; height: 220px; display: block; image-rendering: pixelated; }
+    .qr-code-text {
+      margin-top: 8px; font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 15px; font-weight: 900; color: #0c1e3a; letter-spacing: 0.5px;
+      background: #f1f5f9; padding: 4px 12px; border-radius: 8px; border: 1px solid #cbd5e1;
+    }
     .team-badge {
-      display: inline-block; font-size: 26px; font-weight: 900; letter-spacing: 3px;
-      text-transform: uppercase; padding: 12px 34px; border-radius: 999px; color: #ffffff;
-      margin-bottom: 18px;
+      display: inline-block; font-size: 24px; font-weight: 900; letter-spacing: 2.5px;
+      text-transform: uppercase; padding: 10px 30px; border-radius: 999px; color: #ffffff;
+      margin-bottom: 16px;
     }
     .shelf-title {
-      font-size: 128px; font-weight: 900; line-height: 1; letter-spacing: -2px;
+      font-size: 126px; font-weight: 900; line-height: 1; letter-spacing: -2px;
+      color: #0c1e3a; text-transform: uppercase;
+    }
+    .table-title {
+      font-size: 74px; font-weight: 900; line-height: 1.02; letter-spacing: -1.5px;
       color: #0c1e3a; text-transform: uppercase;
     }
     .shelf-sub {
-      margin-top: 18px; font-size: 24px; font-weight: 800; color: #334155;
-      letter-spacing: 1px;
+      margin-top: 16px; font-size: 23px; font-weight: 800; color: #334155;
+      letter-spacing: 0.5px;
     }
     .footer {
       padding: 14px 28px; display: flex; align-items: center; justify-content: space-between;
@@ -307,6 +334,10 @@ export const PlancheEtiquettesView: React.FC<PlancheEtiquettesViewProps> = ({
     .theme-a .accent-letter { color: #0284c7; }
     .theme-b .team-badge, .theme-b .footer { background: #ea580c; }
     .theme-b .accent-letter { color: #ea580c; }
+    .theme-liv .team-badge, .theme-liv .footer { background: #059669; }
+    .theme-liv .accent-letter { color: #059669; }
+    .theme-col .team-badge, .theme-col .footer { background: #d97706; }
+    .theme-col .accent-letter { color: #d97706; }
     @media print {
       body { background: #ffffff; }
       .toolbar { display: none !important; }
@@ -316,8 +347,8 @@ export const PlancheEtiquettesView: React.FC<PlancheEtiquettesViewProps> = ({
 </head>
 <body>
   <div class="toolbar">
-    <div><strong>🖨️ Affiches Stand A4 Paysage (2 pages : Étagère A Bleu & Étagère B Orange)</strong> — Activez « Graphiques d'arrière-plan » lors de l'impression.</div>
-    <button onclick="window.print()">🖨️ Imprimer les 2 Affiches A4</button>
+    <div><strong>🖨️ Pack 4 Affiches Stand A4 Paysage (Étagère A, Étagère B, Table Livraison + QR, Table Collecte + QR)</strong> — Activez « Graphiques d'arrière-plan ».</div>
+    <button onclick="window.print()">🖨️ Imprimer les 4 Affiches A4</button>
   </div>
 
   <section class="poster theme-a">
@@ -334,7 +365,7 @@ export const PlancheEtiquettesView: React.FC<PlancheEtiquettesViewProps> = ({
     <main class="center">
       <div class="team-badge">🔵 POSTE 1 • ÉQUIPE BLEUE</div>
       <div class="shelf-title">ÉTAGÈRE <span class="accent-letter">A</span></div>
-      <div class="shelf-sub">Zone dédiée Scannette A (Poste 1 Bleu) • 0 Collision</div>
+      <div class="shelf-sub">Zone dédiée Scannette A (Poste 1 Bleu)</div>
     </main>
     <footer class="footer">
       <span>RAYONNAGE A • PICKING • RANGEMENT • CONTRÔLE</span>
@@ -356,7 +387,7 @@ export const PlancheEtiquettesView: React.FC<PlancheEtiquettesViewProps> = ({
     <main class="center">
       <div class="team-badge">🟠 POSTE 2 • ÉQUIPE ORANGE</div>
       <div class="shelf-title">ÉTAGÈRE <span class="accent-letter">B</span></div>
-      <div class="shelf-sub">Zone dédiée Scannette B (Poste 2 Orange) • 0 Collision</div>
+      <div class="shelf-sub">Zone dédiée Scannette B (Poste 2 Orange)</div>
     </main>
     <footer class="footer">
       <span>RAYONNAGE B • PICKING • RANGEMENT • CONTRÔLE</span>
@@ -364,9 +395,65 @@ export const PlancheEtiquettesView: React.FC<PlancheEtiquettesViewProps> = ({
     </footer>
   </section>
 
+  <section class="poster theme-liv">
+    <header class="top-bar">
+      <div class="brand">
+        <div class="logo-wrap"><img src="${logoUrl}" alt="GT Logistics 25 Ans" /></div>
+        <div>
+          <div class="brand-title">GT LOGISTICS</div>
+          <div class="brand-sub">Le Grand Défi Logistique • Zone Quai</div>
+        </div>
+      </div>
+      <div class="edition-pill">ÉDITION 25 ANS</div>
+    </header>
+    <main class="center-qr">
+      <div class="qr-text">
+        <div class="team-badge">📤 DÉPÔT COMMANDES</div>
+        <div class="table-title">TABLE DE <span class="accent-letter">LIVRAISON</span></div>
+        <div class="shelf-sub">Déposez ici les pièces prélevées puis flashez le QR Code ci-contre pour valider la livraison.</div>
+      </div>
+      <div class="qr-card">
+        <img src="${deliveryQrUrl}" alt="QR ${deliveryCode}" />
+        <div class="qr-code-text">${deliveryCode}</div>
+      </div>
+    </main>
+    <footer class="footer">
+      <span>ZONE EXPÉDITION CLIENT • SCAN OBLIGATOIRE</span>
+      <span>GT LOGISTICS • 25 ANS</span>
+    </footer>
+  </section>
+
+  <section class="poster theme-col">
+    <header class="top-bar">
+      <div class="brand">
+        <div class="logo-wrap"><img src="${logoUrl}" alt="GT Logistics 25 Ans" /></div>
+        <div>
+          <div class="brand-title">GT LOGISTICS</div>
+          <div class="brand-sub">Le Grand Défi Logistique • Zone Retours</div>
+        </div>
+      </div>
+      <div class="edition-pill">ÉDITION 25 ANS</div>
+    </header>
+    <main class="center-qr">
+      <div class="qr-text">
+        <div class="team-badge">📥 REPRISE & RANGEMENT</div>
+        <div class="table-title">TABLE DE <span class="accent-letter">COLLECTE</span></div>
+        <div class="shelf-sub">Flashez le QR Code ci-contre puis récupérez les pièces à ranger dans leur bac.</div>
+      </div>
+      <div class="qr-card">
+        <img src="${collectQrUrl}" alt="QR ${collectCode}" />
+        <div class="qr-code-text">${collectCode}</div>
+      </div>
+    </main>
+    <footer class="footer">
+      <span>ZONE COLLECTE & RETOURS • SCAN OBLIGATOIRE</span>
+      <span>GT LOGISTICS • 25 ANS</span>
+    </footer>
+  </section>
+
   <script>
     window.addEventListener('load', () => {
-      setTimeout(() => window.print(), 350);
+      setTimeout(() => window.print(), 500);
     });
   </script>
 </body>
@@ -515,10 +602,10 @@ export const PlancheEtiquettesView: React.FC<PlancheEtiquettesViewProps> = ({
               type="button"
               onClick={handlePrintShelfPosters}
               className="px-4 py-2.5 rounded-xl bg-[#0c1e3a] hover:bg-[#16325c] text-white font-black text-xs sm:text-sm shadow-md transition-all flex items-center space-x-2 cursor-pointer border border-slate-700"
-              title="Imprimer 2 grandes affiches A4 couleur : ÉTAGÈRE A (Bleu) et ÉTAGÈRE B (Orange)"
+              title="Imprimer les 4 affiches A4 couleur : Étagère A, Étagère B, Table Livraison (QR) et Table Collecte (QR)"
             >
               <Printer className="w-4 h-4 text-sky-400" />
-              <span>Affiches Stand A4 (Étagère A & B)</span>
+              <span>Affiches Stand A4 (A, B, Livraison & Collecte)</span>
             </button>
 
             <button
