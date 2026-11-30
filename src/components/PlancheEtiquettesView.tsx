@@ -477,83 +477,94 @@ export const PlancheEtiquettesView: React.FC<PlancheEtiquettesViewProps> = ({
   <meta charset="UTF-8" />
   <title>Guide du Joueur — Le Grand Défi Logistique (GT Logistics 25 Ans)</title>
   <style>
-    @page { size: A4 portrait; margin: 9mm; }
+    @page { size: A4 portrait; margin: 8mm; }
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
     body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: #f1f5f9; color: #0f172a; }
     .toolbar { position: sticky; top: 0; z-index: 10; background: #0c1e3a; color: #fff; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .toolbar button { background: #10b981; color: #052e16; border: none; padding: 10px 18px; border-radius: 10px; font-weight: 900; font-size: 14px; cursor: pointer; }
     .page {
-      width: 192mm; min-height: 279mm; margin: 16px auto; background: #ffffff;
+      width: 194mm; min-height: 281mm; margin: 16px auto; background: #ffffff;
       border: 3px solid #0c1e3a; border-radius: 18px; overflow: hidden;
       display: flex; flex-direction: column; justify-content: space-between;
       box-shadow: 0 20px 45px rgba(15, 23, 42, 0.14);
     }
     .hero {
       background: linear-gradient(135deg, #0c1e3a 0%, #163360 65%, #1e3a8a 100%);
-      color: #ffffff; padding: 20px 24px 18px; border-bottom: 6px solid #e30613;
+      color: #ffffff; padding: 18px 24px 16px; border-bottom: 6px solid #e30613;
       display: flex; align-items: center; justify-content: space-between; gap: 16px;
     }
     .hero-left { display: flex; align-items: center; gap: 14px; }
-    .logo-wrap { width: 68px; height: 68px; border-radius: 50%; background: #ffffff; padding: 4px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+    .logo-wrap { width: 66px; height: 66px; border-radius: 50%; background: #ffffff; padding: 4px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
     .logo-wrap img { width: 100%; height: 100%; object-fit: contain; border-radius: 50%; }
-    .kicker { display: inline-block; background: #f59e0b; color: #0c1e3a; font-size: 10px; font-weight: 900; letter-spacing: 1.5px; text-transform: uppercase; padding: 3px 10px; border-radius: 999px; margin-bottom: 5px; }
-    .hero h1 { font-size: 24px; font-weight: 900; line-height: 1.1; letter-spacing: -0.3px; }
-    .hero p { font-size: 12px; color: #cbd5e1; margin-top: 4px; font-weight: 600; }
-    .hero-pill { text-align: center; background: rgba(255,255,255,0.12); border: 1.5px solid rgba(255,255,255,0.28); border-radius: 14px; padding: 10px 14px; flex-shrink: 0; }
+    .kicker { display: inline-block; background: #f59e0b; color: #0c1e3a; font-size: 10px; font-weight: 900; letter-spacing: 1.5px; text-transform: uppercase; padding: 3px 10px; border-radius: 999px; margin-bottom: 4px; }
+    .hero h1 { font-size: 24px; font-weight: 900; line-height: 1.08; letter-spacing: -0.3px; }
+    .hero p { font-size: 12px; color: #cbd5e1; margin-top: 3px; font-weight: 600; }
+    .hero-pill { text-align: center; background: rgba(255,255,255,0.12); border: 1.5px solid rgba(255,255,255,0.28); border-radius: 14px; padding: 9px 14px; flex-shrink: 0; }
     .hero-pill .big { font-size: 22px; font-weight: 900; color: #fbbf24; line-height: 1; }
     .hero-pill .small { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: #e2e8f0; margin-top: 3px; font-weight: 700; }
 
-    .body { padding: 18px 22px; display: flex; flex-direction: column; gap: 14px; flex: 1; }
+    .body { padding: 15px 20px; display: flex; flex-direction: column; gap: 12px; flex: 1; }
 
     .teams-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .team-card { border-radius: 14px; padding: 10px 14px; display: flex; align-items: center; gap: 10px; color: #ffffff; font-weight: 800; }
+    .team-card { border-radius: 12px; padding: 9px 14px; display: flex; align-items: center; gap: 10px; color: #ffffff; font-weight: 800; }
     .team-a { background: linear-gradient(135deg, #0284c7, #0369a1); }
     .team-b { background: linear-gradient(135deg, #ea580c, #c2410c); }
-    .team-dot { width: 34px; height: 34px; border-radius: 10px; background: rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 900; flex-shrink: 0; }
+    .team-dot { width: 34px; height: 34px; border-radius: 10px; background: rgba(255,255,255,0.22); display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 900; flex-shrink: 0; }
     .team-card .t-title { font-size: 13px; text-transform: uppercase; letter-spacing: 0.6px; }
-    .team-card .t-sub { font-size: 11px; opacity: 0.92; font-weight: 600; }
+    .team-card .t-sub { font-size: 11px; opacity: 0.94; font-weight: 600; }
 
-    .section-title { font-size: 12px; font-weight: 900; text-transform: uppercase; letter-spacing: 1.5px; color: #0c1e3a; display: flex; align-items: center; gap: 8px; }
+    .section-title { font-size: 11.5px; font-weight: 900; text-transform: uppercase; letter-spacing: 1.5px; color: #0c1e3a; display: flex; align-items: center; gap: 8px; }
     .section-title::after { content: ''; flex: 1; height: 2px; background: #e2e8f0; border-radius: 2px; }
 
-    .missions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-    .m-card { border-radius: 14px; padding: 13px 12px; border: 2px solid #e2e8f0; background: #f8fafc; display: flex; flex-direction: column; gap: 6px; }
-    .m-card.m1 { border-color: #f59e0b; background: #fffbeb; }
-    .m-card.m2 { border-color: #10b981; background: #ecfdf5; }
-    .m-card.m3 { border-color: #8b5cf6; background: #f5f3ff; }
-    .m-num { font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 1px; padding: 3px 8px; border-radius: 999px; display: inline-block; width: fit-content; color: #fff; }
-    .m1 .m-num { background: #d97706; }
-    .m2 .m-num { background: #059669; }
-    .m3 .m-num { background: #7c3aed; }
-    .m-card h3 { font-size: 15px; font-weight: 900; color: #0f172a; }
-    .m-card p { font-size: 11.5px; line-height: 1.4; color: #334155; font-weight: 600; }
-    .m-flow { margin-top: auto; padding-top: 6px; border-top: 1px dashed #cbd5e1; font-size: 10.5px; font-weight: 800; color: #0c1e3a; }
+    .missions-stack { display: flex; flex-direction: column; gap: 9px; }
+    .m-row { border-radius: 14px; padding: 11px 14px; border: 2px solid #e2e8f0; display: grid; grid-template-columns: 155px 1fr; gap: 14px; align-items: center; }
+    .m-row.m1 { border-color: #f59e0b; background: #fffbeb; }
+    .m-row.m2 { border-color: #10b981; background: #ecfdf5; }
+    .m-row.m3 { border-color: #8b5cf6; background: #f5f3ff; }
+    .m-left { display: flex; flex-direction: column; gap: 4px; border-right: 1.5px dashed #cbd5e1; padding-right: 12px; }
+    .m-badge { font-size: 9.5px; font-weight: 900; text-transform: uppercase; letter-spacing: 1px; padding: 3px 8px; border-radius: 999px; display: inline-block; width: fit-content; color: #fff; }
+    .m1 .m-badge { background: #d97706; }
+    .m2 .m-badge { background: #059669; }
+    .m3 .m-badge { background: #7c3aed; }
+    .m-left h3 { font-size: 15px; font-weight: 900; color: #0f172a; line-height: 1.15; }
+    .m-left .m-goal { font-size: 10.5px; font-weight: 700; color: #475569; }
+
+    .m-steps { display: flex; flex-direction: column; gap: 4px; }
+    .step-line { display: flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 600; color: #1e293b; line-height: 1.3; }
+    .step-num { width: 19px; height: 19px; border-radius: 50%; font-size: 10.5px; font-weight: 900; color: #fff; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .m1 .step-num { background: #d97706; }
+    .m2 .step-num { background: #059669; }
+    .m3 .step-num { background: #7c3aed; }
 
     .gesture-box {
-      background: #eff6ff; border: 2px solid #3b82f6; border-radius: 14px; padding: 12px 16px;
+      background: #eff6ff; border: 2px solid #3b82f6; border-radius: 14px; padding: 11px 15px;
       display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
     }
     .g-item { display: flex; align-items: flex-start; gap: 10px; }
-    .g-icon { width: 32px; height: 32px; border-radius: 10px; background: #1d4ed8; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
-    .g-item h4 { font-size: 12.5px; font-weight: 900; color: #0c1e3a; }
+    .g-icon { width: 32px; height: 32px; border-radius: 10px; background: #1d4ed8; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 900; flex-shrink: 0; }
+    .g-item h4 { font-size: 12.5px; font-weight: 900; color: #0c1e3a; line-height: 1.2; }
     .g-item p { font-size: 11px; color: #334155; line-height: 1.35; margin-top: 2px; font-weight: 600; }
 
     .tips-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
     .tip { border-radius: 12px; padding: 10px 12px; background: #0c1e3a; color: #ffffff; }
-    .tip .tip-h { font-size: 12px; font-weight: 900; color: #fbbf24; margin-bottom: 3px; }
+    .tip .tip-h { font-size: 11.5px; font-weight: 900; color: #fbbf24; margin-bottom: 3px; }
     .tip p { font-size: 10.5px; color: #e2e8f0; line-height: 1.35; }
 
-    .golden-banner {
-      background: linear-gradient(90deg, #fef3c7 0%, #fde68a 50%, #fef3c7 100%);
-      border: 2px solid #d97706; border-radius: 14px; padding: 10px 16px;
+    .diploma-banner {
+      background: linear-gradient(90deg, #f8fafc 0%, #fef3c7 50%, #f8fafc 100%);
+      border: 2px solid #0c1e3a; border-radius: 14px; padding: 10px 14px;
       display: flex; align-items: center; justify-content: space-between; gap: 12px;
     }
-    .golden-banner strong { font-size: 13px; color: #78350f; display: block; }
-    .golden-banner span { font-size: 11px; color: #92400e; font-weight: 600; }
-    .golden-pts { background: #d97706; color: #fff; font-weight: 900; font-size: 14px; padding: 6px 12px; border-radius: 10px; white-space: nowrap; }
+    .diploma-banner strong { font-size: 12.5px; color: #0c1e3a; display: block; }
+    .diploma-banner span { font-size: 10.5px; color: #334155; font-weight: 600; }
+    .tiers { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .tier { font-size: 10px; font-weight: 900; padding: 5px 9px; border-radius: 8px; text-transform: uppercase; letter-spacing: 0.4px; }
+    .t-bronze { background: #e2e8f0; color: #0c1e3a; }
+    .t-silver { background: #cbd5e1; color: #0f172a; }
+    .t-gold { background: #f59e0b; color: #0c1e3a; }
 
     .footer {
-      background: #0c1e3a; color: #ffffff; padding: 12px 22px;
+      background: #0c1e3a; color: #ffffff; padding: 11px 22px;
       display: flex; align-items: center; justify-content: space-between;
       font-size: 11px; font-weight: 800; letter-spacing: 0.8px;
     }
@@ -561,7 +572,7 @@ export const PlancheEtiquettesView: React.FC<PlancheEtiquettesViewProps> = ({
     @media print {
       body { background: #ffffff; }
       .toolbar { display: none !important; }
-      .page { margin: 0; box-shadow: none; width: 100%; min-height: 277mm; }
+      .page { margin: 0; box-shadow: none; width: 100%; min-height: 279mm; }
     }
   </style>
 </head>
@@ -578,7 +589,7 @@ export const PlancheEtiquettesView: React.FC<PlancheEtiquettesViewProps> = ({
         <div>
           <span class="kicker">★ Édition 25 Ans • GT Logistics ★</span>
           <h1>LE GRAND DÉFI LOGISTIQUE</h1>
-          <p>Enfilez la peau d'un expert WMS ! Précision, rapidité et esprit d'équipe.</p>
+          <p>Testez notre outil WMS en duo ! Rapidité, précision et zéro erreur.</p>
         </div>
       </div>
       <div class="hero-pill">
@@ -593,38 +604,58 @@ export const PlancheEtiquettesView: React.FC<PlancheEtiquettesViewProps> = ({
           <div class="team-dot">A</div>
           <div>
             <div class="t-title">🔵 Équipe Bleue • Poste 1</div>
-            <div class="t-sub">Vous jouez uniquement sur l'ÉTAGÈRE A</div>
+            <div class="t-sub">Votre terrain : l'ÉTAGÈRE A + Tables</div>
           </div>
         </div>
         <div class="team-card team-b">
           <div class="team-dot">B</div>
           <div>
             <div class="t-title">🟠 Équipe Orange • Poste 2</div>
-            <div class="t-sub">Vous jouez uniquement sur l'ÉTAGÈRE B</div>
+            <div class="t-sub">Votre terrain : l'ÉTAGÈRE B + Tables</div>
           </div>
         </div>
       </div>
 
-      <div class="section-title">🎯 Vos 3 Missions pour décrocher le Podium</div>
+      <div class="section-title">🎯 Vos 3 Missions pas-à-pas (très simple !)</div>
 
-      <div class="missions">
-        <div class="m-card m1">
-          <span class="m-num">Mission 1 • Collecte</span>
-          <h3>📥 Rangement</h3>
-          <p>Allez à la <strong>Table de Collecte</strong>, flashez son QR Code, prenez les 2 pièces indiquées et rangez-les dans leurs bacs.</p>
-          <div class="m-flow">Table → Pièce → Bac ✓</div>
+      <div class="missions-stack">
+        <div class="m-row m1">
+          <div class="m-left">
+            <span class="m-badge">Mission 1 / 3</span>
+            <h3>📥 Collecte & Rangement</h3>
+            <span class="m-goal">Ranger 2 pièces de la table dans leur bac</span>
+          </div>
+          <div class="m-steps">
+            <div class="step-line"><span class="step-num">1</span><span>Allez à la <strong>Table de Collecte</strong> et flashez son QR Code.</span></div>
+            <div class="step-line"><span class="step-num">2</span><span>Prenez la pièce indiquée sur la table et <strong>flashez la pièce</strong>.</span></div>
+            <div class="step-line"><span class="step-num">3</span><span>Posez-la dans son bac en rayon et <strong>flashez le bac</strong> <em>(à faire pour 2 pièces)</em>.</span></div>
+          </div>
         </div>
-        <div class="m-card m2">
-          <span class="m-num">Mission 2 • Livraison</span>
-          <h3>📤 Préparation</h3>
-          <p>Allez devant chaque <strong>Bac</strong> indiqué, flashez le bac puis la pièce, et déposez les 2 pièces sur la <strong>Table de Livraison</strong>.</p>
-          <div class="m-flow">Bac → Pièce → Table ✓</div>
+
+        <div class="m-row m2">
+          <div class="m-left">
+            <span class="m-badge">Mission 2 / 3</span>
+            <h3>📤 Livraison Client</h3>
+            <span class="m-goal">Prélever 2 pièces en rayon vers la table</span>
+          </div>
+          <div class="m-steps">
+            <div class="step-line"><span class="step-num">1</span><span>Allez devant le bac affiché sur votre écran et <strong>flashez le bac</strong>.</span></div>
+            <div class="step-line"><span class="step-num">2</span><span>Sortez la pièce du bac et <strong>flashez la pièce</strong> <em>(à faire pour 2 pièces)</em>.</span></div>
+            <div class="step-line"><span class="step-num">3</span><span>Déposez les 2 pièces sur la <strong>Table de Livraison</strong> et <strong>flashez son QR Code</strong>.</span></div>
+          </div>
         </div>
-        <div class="m-card m3">
-          <span class="m-num">Mission 3 • Qualité</span>
-          <h3>🔍 Contrôle</h3>
-          <p>Vérifiez la traçabilité de 2 pièces <strong>DIRECTEMENT SUR PLACE</strong> dans leurs bacs — ne les sortez pas !</p>
-          <div class="m-flow">Bac → Pièce sur place ✓</div>
+
+        <div class="m-row m3">
+          <div class="m-left">
+            <span class="m-badge">Mission 3 / 3</span>
+            <h3>🔍 Contrôle Qualité</h3>
+            <span class="m-goal">Vérifier 2 pièces sans les déplacer</span>
+          </div>
+          <div class="m-steps">
+            <div class="step-line"><span class="step-num">1</span><span>Allez devant le bac indiqué et <strong>flashez le bac</strong>.</span></div>
+            <div class="step-line"><span class="step-num">2</span><span><strong>Flashez la pièce SUR PLACE</strong> et laissez-la dans son bac <em>(pour 2 pièces)</em>.</span></div>
+            <div class="step-line"><span class="step-num">3</span><span><strong>Mission accomplie !</strong> Votre score final s'affiche en direct sur le Grand Écran.</span></div>
+          </div>
         </div>
       </div>
 
@@ -634,48 +665,52 @@ export const PlancheEtiquettesView: React.FC<PlancheEtiquettesViewProps> = ({
         <div class="g-item">
           <div class="g-icon">📷</div>
           <div>
-            <h4>Gros bouton bleu « Caméra » (Ultra-rapide !)</h4>
-            <p>Appuyez sur <strong>FLASHER AVEC LA CAMÉRA</strong> et visez le QR Code : validation instantanée en une fraction de seconde !</p>
+            <h4>Bouton bleu « Caméra » (Rapide)</h4>
+            <p>Appuyez sur <strong>FLASHER AVEC LA CAMÉRA</strong> et visez le QR Code : détection instantanée sur tous les bacs et pièces !</p>
           </div>
         </div>
         <div class="g-item">
-          <div class="g-icon">🔫</div>
+          <div class="g-icon">⚡</div>
           <div>
             <h4>Ou gâchette laser Zebra</h4>
-            <p>Suivez l'ordre indiqué à l'écran : <strong>toujours le BAC puis la PIÈCE</strong> (ou la pièce puis son bac en Collecte).</p>
+            <p>Suivez l'étape en surbrillance à l'écran : le terminal vous indique toujours si vous devez flasher un <strong>Bac</strong>, une <strong>Pièce</strong> ou une <strong>Table</strong>.</p>
           </div>
         </div>
       </div>
 
-      <div class="section-title">🏆 3 Astuces pour exploser le record</div>
+      <div class="section-title">🏆 3 Astuces pour viser la 1re place</div>
 
       <div class="tips-grid">
         <div class="tip">
           <div class="tip-h">⚡ Scan Éclair (+100 pts)</div>
-          <p>Chaque étape validée en moins de 6 secondes vous rapporte un bonus de cadence maximal !</p>
+          <p>Validez chaque étape en moins de 6 secondes pour décrocher le bonus vitesse maximal !</p>
         </div>
         <div class="tip">
           <div class="tip-h">🔥 Combo Sans Faute</div>
-          <p>Enchaînez les bons scans pour multiplier vos points ! Attention : un mauvais code retire 50 pts.</p>
+          <p>Enchaînez les bons scans pour multiplier vos points ! Un mauvais code retire 50 pts.</p>
         </div>
         <div class="tip">
-          <div class="tip-h">🤝 Jouez en Duo !</div>
-          <p>L'un repère le bac suivant indiqué en haut de l'écran pendant que l'autre flashe la pièce !</p>
+          <div class="tip-h">🤝 Jouez en Binôme !</div>
+          <p>L'un repère déjà le « Bac suivant » affiché sur l'écran pendant que l'autre flashe la pièce !</p>
         </div>
       </div>
 
-      <div class="golden-banner">
+      <div class="diploma-banner">
         <div>
-          <strong>🎟️ BONUS SECRET : LE TICKET D'OR 25 ANS !</strong>
-          <span>Ouvrez l'œil dans les rayons… Un QR Code VIP caché vous offre un jackpot immédiat !</span>
+          <strong>🎓 DIPLÔME OFFICIEL GT LOGISTICS 25 ANS</strong>
+          <span>Remis ou envoyé par mail à chaque participant en fin de manche selon votre palier :</span>
         </div>
-        <div class="golden-pts">+2 500 PTS</div>
+        <div class="tiers">
+          <span class="tier t-bronze">🥉 Bronze</span>
+          <span class="tier t-silver">🥈 Argent 1500+</span>
+          <span class="tier t-gold">🥇 Or 2500+</span>
+        </div>
       </div>
     </main>
 
     <footer class="footer">
-      <span>🎓 VOTRE DIPLÔME OFFICIEL VOUS EST REMIS À LA FIN DE LA MANCHE !</span>
-      <span class="cta">À VOUS DE JOUER !</span>
+      <span>STAND GT LOGISTICS • ÉDITION 25 ANS • PRÊTS À RELEVER LE DÉFI ?</span>
+      <span class="cta">3, 2, 1… FLASHEZ !</span>
     </footer>
   </div>
 
