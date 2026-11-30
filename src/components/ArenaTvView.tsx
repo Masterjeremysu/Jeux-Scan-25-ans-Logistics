@@ -555,7 +555,7 @@ export const ArenaTvView: React.FC<ArenaTvViewProps> = ({
     const m1Selected = activeP1Missions[p1StartIdx % Math.max(1, activeP1Missions.length)] || activeP1Missions[0];
     const m2Selected = activeP2Missions[p2StartIdx % Math.max(1, activeP2Missions.length)] || activeP2Missions[0];
 
-    await updateStationLive({
+    const p1Payload = {
       station_id: 'poste-1',
       station_name: 'Poste 1 (Scannette A)',
       operator_cea: d1Cea.trim() || 'Collaborateur GT 1',
@@ -566,13 +566,13 @@ export const ArenaTvView: React.FC<ArenaTvViewProps> = ({
       progress_percent: 0,
       current_step_index: 0,
       total_steps: m1Selected?.steps?.length || 0,
-      status: 'in_progress',
+      status: 'in_progress' as const,
       current_mission_title: m1Selected?.title || 'En attente...',
       last_scan_code: null,
       last_scan_status: null
-    });
+    };
 
-    await updateStationLive({
+    const p2Payload = {
       station_id: 'poste-2',
       station_name: 'Poste 2 (Scannette B)',
       operator_cea: d2Cea.trim() || 'Collaborateur GT 2',
@@ -583,16 +583,40 @@ export const ArenaTvView: React.FC<ArenaTvViewProps> = ({
       progress_percent: 0,
       current_step_index: 0,
       total_steps: m2Selected?.steps?.length || 0,
-      status: 'in_progress',
+      status: 'in_progress' as const,
       current_mission_title: m2Selected?.title || 'En attente...',
       last_scan_code: null,
       last_scan_status: null
-    });
+    };
 
-    setMatchSeconds(appConfig.shiftDurationSeconds || 180);
-    setIsMatchRunning(true);
+    // Ferme la modale, prépare le chrono et lance directement le grand 3 - 2 - 1 - GO ! synchronisé !
     setIsSetupModalOpen(false);
-    setLastEventMsg('🚀 TOP DÉPART DUEL ! Les 2 scannettes sont actives !');
+    setIsEndMatchModalOpen(false);
+    setMatchSeconds(appConfig.shiftDurationSeconds || 180);
+    setIsMatchRunning(false);
+    setSyncCountdown(3);
+    soundService.playCountdownBeep(false);
+    setLastEventMsg(`📣 PRÉPAREZ-VOUS ! ${name1} VS ${name2} — DÉPART DANS 3, 2, 1...`);
+
+    let count = 3;
+    const countdownInterval = setInterval(() => {
+      count -= 1;
+      if (count > 0) {
+        setSyncCountdown(count);
+        soundService.playCountdownBeep(false);
+      } else if (count === 0) {
+        clearInterval(countdownInterval);
+        setSyncCountdown(0);
+        soundService.playCountdownBeep(true);
+        // Au GO ! : réveille les 2 Zebras en même temps et démarre le chrono TV !
+        Promise.all([updateStationLive(p1Payload), updateStationLive(p2Payload)]).catch(() => {});
+        setIsMatchRunning(true);
+        setLastEventMsg(`🚀 TOP DÉPART DUEL ! ${name1} VS ${name2} — Les 2 scannettes sont actives !`);
+        setTimeout(() => setSyncCountdown(null), 1100);
+      } else {
+        clearInterval(countdownInterval);
+      }
+    }, 1000);
   };
 
   const station1 = stations.find((s) => s.station_id === 'poste-1') || stations[0];
