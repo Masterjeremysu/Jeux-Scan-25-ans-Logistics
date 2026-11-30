@@ -1944,7 +1944,7 @@ export const App: React.FC = () => {
       shiftDurationSeconds: appConfigRef.current.shiftDurationSeconds || 180
     });
 
-    updateStationLive({
+    const stationPatch: DuoStation = {
       station_id: stationIdRef.current,
       station_name: stationNameRef.current,
       operator_cea: nextCea,
@@ -1958,8 +1958,22 @@ export const App: React.FC = () => {
       combo: 0,
       status: 'in_progress',
       last_scan_code: null,
-      last_scan_status: null
+      last_scan_status: null,
+      updated_at: new Date().toISOString()
+    };
+
+    // Mise à jour optimiste immédiate de liveStations pour sortir instantanément de l'écran de veille Zebra
+    setLiveStations((prev) => {
+      const idx = prev.findIndex((s) => s.station_id === stationPatch.station_id);
+      if (idx !== -1) {
+        const next = [...prev];
+        next[idx] = { ...next[idx], ...stationPatch };
+        return next;
+      }
+      return [...prev, stationPatch];
     });
+
+    updateStationLive(stationPatch);
 
     soundService.playSuccessJingle();
     showToast({
@@ -2211,7 +2225,7 @@ export const App: React.FC = () => {
   // DEDICATED HANDHELD ZEBRA PURE GAME MODE (NO HEADER, NO ADMIN/ERP TABS, NO NARROW DIPLOMA MODAL)
   if (currentView === 'play') {
     const myLiveStation = liveStations.find((s) => s.station_id === stationId);
-    const isZebraWaiting = myLiveStation?.status === 'idle';
+    const isZebraWaiting = myLiveStation?.status === 'idle' && !isShiftTimerRunning;
     return (
       <div className="min-h-screen bg-slate-100 text-slate-900 flex flex-col font-sans">
         <ZebraPlayView

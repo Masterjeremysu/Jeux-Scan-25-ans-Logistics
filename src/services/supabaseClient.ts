@@ -867,12 +867,50 @@ export async function getStationsLive(): Promise<DuoStation[]> {
 export async function updateStationLive(station: Partial<DuoStation> & { station_id: string }): Promise<void> {
   if (!supabase) return;
   try {
-    await supabase
+    const { station_id, ...rest } = station;
+    const payload = {
+      ...rest,
+      updated_at: new Date().toISOString()
+    };
+
+    // 1. UPDATE ciblé d'abord : évite tout HTTP 400 sur les colonnes NOT NULL (ex: station_name) lors d'une mise à jour partielle
+    const { data: updatedRows, error: updateErr } = await supabase
       .from('stations_live')
-      .upsert({
-        ...station,
-        updated_at: new Date().toISOString()
-      });
+      .update(payload)
+      .eq('station_id', station_id)
+      .select('station_id');
+
+    if (updateErr) {
+      console.warn('[Supabase] Erreur updateStationLive (update):', updateErr.message);
+      return;
+    }
+
+    // 2. Fallback INSERT complet si la station n'existe pas encore en base
+    if (!updatedRows || updatedRows.length === 0) {
+      const defaultName =
+        station.station_name ||
+        (station_id === 'poste-2' ? 'Poste 2 (Scannette B)' : 'Poste 1 (Scannette A)');
+      const { error: insertErr } = await supabase
+        .from('stations_live')
+        .insert({
+          station_id,
+          station_name: defaultName,
+          operator_cea: station.operator_cea || 'Collaborateur GT',
+          client_guest: station.client_guest || 'En attente...',
+          team_name: station.team_name || 'Duo Prêt',
+          current_mission_title: station.current_mission_title || 'En attente...',
+          progress_percent: station.progress_percent ?? 0,
+          current_step_index: station.current_step_index ?? 0,
+          total_steps: station.total_steps ?? 0,
+          score: station.score ?? 0,
+          combo: station.combo ?? 0,
+          status: station.status || 'idle',
+          ...payload
+        });
+      if (insertErr) {
+        console.warn('[Supabase] Erreur updateStationLive (insert):', insertErr.message);
+      }
+    }
   } catch {
     // Non-blocking
   }
