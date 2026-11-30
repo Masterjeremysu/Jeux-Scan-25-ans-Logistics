@@ -333,6 +333,7 @@ export const AdminConfigView: React.FC<AdminConfigViewProps> = ({
           onTableQty: 0
         }));
         isLocalEditingInventoryRef.current = false;
+        lastSyncedInventoryRef.current = JSON.stringify(invToUse);
         setLocalInventory(invToUse);
         onUpdateInventory(invToUse);
 
@@ -346,19 +347,18 @@ export const AdminConfigView: React.FC<AdminConfigViewProps> = ({
 
         // 3. Activation Mode Jour J (strictScanOnly = true)
         const nextConfig: AppConfig = { ...localConfig, strictScanOnly: true, autoLoopEnabled: true };
+        lastSyncedConfigRef.current = serializeConfigOnly(nextConfig);
         setLocalConfig(nextConfig);
         onUpdateAppConfig(nextConfig);
-        const { locations: _ignored, ...storedCfg } = nextConfig;
-        await saveAppConfig(storedCfg);
 
         // 4. Génération d'un pack tout neuf de 6 missions 0-collision (Étagère A + Étagère B)
         const freshMissions = generateAutoBalancedMissions(invToUse, localLocations, nextConfig, 2);
         if (freshMissions.length > 0) {
           isLocalEditingMissionsRef.current = false;
+          lastSyncedMissionsRef.current = JSON.stringify(freshMissions);
           setLocalMissions(freshMissions);
           setSelectedMissionIndex(0);
           onUpdateMissions(freshMissions);
-          await syncMissions(freshMissions);
         }
 
         showToast({
