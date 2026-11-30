@@ -1554,16 +1554,20 @@ export const AdminConfigView: React.FC<AdminConfigViewProps> = ({
                       Pour démarrer en <strong>Mode Relais (Collecte → Livraison → Inventaire)</strong>, posez ces 4 pièces (2× Étagère A + 2× Étagère B) sur la table :
                     </p>
                     {seedCandidates.length > 0 && (
-                      <div className="text-[11px] font-mono bg-amber-50 border border-amber-200 rounded-lg p-2 space-y-1 text-amber-950">
+                      <div className="text-[11px] font-mono bg-amber-50 border border-amber-200 rounded-lg p-2 space-y-1.5 text-amber-950">
                         {seedCandidates.map((c) => {
                           const lane = detectItemShelfLane(c, localLocations);
                           return (
-                            <div key={c.id} className="truncate flex items-center gap-1">
-                              <span className={`inline-block px-1 rounded text-[9px] font-black shrink-0 ${lane.station === 'poste-1' ? 'bg-sky-200 text-sky-900' : 'bg-orange-200 text-orange-900'}`}>
-                                {lane.station === 'poste-1' ? 'A' : 'B'}
-                              </span>
-                              <strong className="truncate">{c.name}</strong>
-                              <span className="text-[10px] text-amber-800 shrink-0">({c.location})</span>
+                            <div key={c.id} className="space-y-0.5 border-b border-amber-200/60 last:border-b-0 pb-1 last:pb-0">
+                              <div className="flex items-center gap-1 min-w-0">
+                                <span className={`inline-block px-1 rounded text-[9px] font-black shrink-0 ${lane.station === 'poste-1' ? 'bg-sky-200 text-sky-900' : 'bg-orange-200 text-orange-900'}`}>
+                                  {lane.station === 'poste-1' ? 'A' : 'B'}
+                                </span>
+                                <strong className="truncate">{c.name}</strong>
+                              </div>
+                              <div className="text-[10px] font-black text-amber-900 pl-4 break-all">
+                                📍 Bac : <span className="bg-white px-1.5 py-0.5 rounded border border-amber-300 select-all">{c.location || 'Non assigné'}</span>
+                              </div>
                             </div>
                           );
                         })}
@@ -1596,8 +1600,8 @@ export const AdminConfigView: React.FC<AdminConfigViewProps> = ({
                                 </span>
                                 <strong>{it.onTableQty}×</strong> {it.name}
                               </div>
-                              <div className="text-[10px] text-emerald-800/90 font-bold truncate pl-4">
-                                📍 Bac : <span className="bg-white/80 px-1 rounded border border-emerald-200">{it.location || 'Non assigné'}</span>
+                              <div className="text-[10px] text-emerald-800/90 font-bold pl-4 break-all">
+                                📍 Bac : <span className="bg-white/90 px-1.5 py-0.5 rounded border border-emerald-200 select-all">{it.location || 'Non assigné'}</span>
                               </div>
                             </div>
                             <button
