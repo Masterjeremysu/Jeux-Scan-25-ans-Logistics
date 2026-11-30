@@ -423,21 +423,26 @@ export function generateAutoBalancedMissions(
     const pickedSkusThisRun: string[] = [];
 
     if (laneTableItems.length > 0) {
-      // AUTO-CICATRISATION : Des pièces de cette étagère sont restées sur la table !
-      // Mission 1 : Collecte prioritaire de ces pièces exactes pour les remettre dans leur bac
+      // MODE RELAIS ENTRE MANCHES (0 répétition, 0 blocage entre duos à rythmes différents) :
+      // Mission 1 : Collecte des pièces déjà sur la table (posées par le duo précédent -> retour en bac)
       const recoveryItems = laneTableItems.slice(0, itemsPerMission);
       generated.push(buildCollectMission(recoveryItems, lane, 1, true));
       recoveryItems.forEach((it) => pickedSkusThisRun.push(it.sku));
 
-      // Mission 2 : Livraison sur des pièces fraîches (non récemment jouées) de cette même étagère
+      // Mission 2 : Livraison de 2 NOUVELLES pièces fraîches (posées sur la table pour le duo de la manche suivante !)
       if (laneShelfItems.length > 0) {
-        const exclude = new Set(recoveryItems.map((i) => i.sku.toUpperCase()));
-        const deliveryItems = pickRotatedItems(laneShelfItems, itemsPerMission, recentSkus, exclude);
+        const exclude1 = new Set(recoveryItems.map((i) => i.sku.toUpperCase()));
+        const deliveryItems = pickRotatedItems(laneShelfItems, itemsPerMission, recentSkus, exclude1);
         generated.push(buildDeliveryMission(deliveryItems, lane, 2));
         deliveryItems.forEach((it) => pickedSkusThisRun.push(it.sku));
 
-        // Mission 3 : Retour en bac de ces mêmes pièces livrées (bilan net = 0)
-        generated.push(buildCollectMission(deliveryItems, lane, 3, false));
+        // Mission 3 : Contrôle Inventaire sur place sur 2 AUTRES pièces fraîches (ne touche pas la table -> relais prêt !)
+        const exclude2 = new Set([...exclude1, ...deliveryItems.map((i) => i.sku.toUpperCase())]);
+        const auditItems = pickRotatedItems(laneShelfItems, itemsPerMission, recentSkus, exclude2);
+        if (auditItems.length > 0) {
+          generated.push(buildInventoryAuditMission(auditItems, lane, 3));
+          auditItems.forEach((it) => pickedSkusThisRun.push(it.sku));
+        }
       }
     } else if (laneShelfItems.length > 0) {
       // Table propre pour cette étagère :

@@ -1285,36 +1285,90 @@ export const AdminConfigView: React.FC<AdminConfigViewProps> = ({
         const deliveryCode = localConfig.deliveryTableBarcode || 'LOC-ETAGERE-LIVRAISON';
         const collectCode = localConfig.collectTableBarcode || 'LOC-ETAGERE-COLLECTE';
 
-        // Suggestions d'amorçage : les 2 premiers articles dispo en bac
-        const seedCandidates = itemsInBins.slice(0, 2);
+        // Suggestions d'amorçage Relais : 2 pièces Étagère A + 2 pièces Étagère B (pour que les 2 duos commencent par une Collecte !)
+        const itemsInBinsA = itemsInBins.filter((it) => detectItemShelfLane(it, localLocations).station === 'poste-1');
+        const itemsInBinsB = itemsInBins.filter((it) => detectItemShelfLane(it, localLocations).station === 'poste-2');
+        const seedCandidates = [...itemsInBinsA.slice(0, 2), ...itemsInBinsB.slice(0, 2)];
 
         const handleSeedTable = async () => {
           if (seedCandidates.length === 0) return;
           isLocalEditingInventoryRef.current = true;
+          isLocalEditingMissionsRef.current = true;
           const seededIds = new Set(seedCandidates.map((c) => c.id));
           const updatedInv = localInventory.map((it) =>
             seededIds.has(it.id)
               ? { ...it, quantity: Math.max(0, it.quantity - 1), onTableQty: (it.onTableQty || 0) + 1 }
               : it
           );
+          lastSyncedInventoryRef.current = JSON.stringify(updatedInv);
           setLocalInventory(updatedInv);
           onUpdateInventory(updatedInv);
           await Promise.all(seedCandidates.map((c) => moveStockLoop(c.id, 'out')));
+
+          // Régénérer immédiatement les 6 missions en Mode Relais (Collecte -> Livraison -> Inventaire)
+          const relayMissions = generateAutoBalancedMissions(updatedInv, localLocations, localConfig, 2);
+          if (relayMissions.length > 0) {
+            lastSyncedMissionsRef.current = JSON.stringify(relayMissions);
+            setLocalMissions(relayMissions);
+            onUpdateMissions(relayMissions);
+          }
+
           showToast({
-            title: '📦 Table de Collecte Amorcée !',
-            message: `Posez physiquement ${seedCandidates.map((c) => c.name).join(' + ')} sur la table ${collectCode}`,
+            title: '📦 Relais Amorcé (2× A + 2× B) + 6 Missions Prêtes !',
+            message: `Posez ces ${seedCandidates.length} pièces sur la table ${collectCode} — les 2 duos démarreront par une Collecte !`,
             type: 'success',
-            duration: 6000
+            duration: 1600
           });
           setTimeout(() => {
             isLocalEditingInventoryRef.current = false;
+            isLocalEditingMissionsRef.current = false;
           }, 600);
+        };
+
+        const handleAutoFixDistractions = async () => {
+          const invalidDistractions = distractions.filter((d) => {
+            const code = (d.expected_barcode || '').trim().toUpperCase();
+            return d.is_active && code && !knownCodes.has(code);
+          });
+          if (invalidDistractions.length === 0) return;
+
+          const fallbackBarcodes = [
+            itemsInBinsA[0]?.sku,
+            itemsInBinsB[0]?.sku,
+            deliveryCode,
+            collectCode
+          ].filter(Boolean) as string[];
+
+          const updatedList = [...distractions];
+          for (let i = 0; i < invalidDistractions.length; i++) {
+            const d = invalidDistractions[i];
+            const isDockLike = /camion|quai|transport|dock|livr/i.test(`${d.title} ${d.expected_barcode}`);
+            const newCode = isDockLike
+              ? deliveryCode
+              : fallbackBarcodes[i % Math.max(1, fallbackBarcodes.length)] || deliveryCode;
+            const matchedInv = localInventory.find((it) => it.sku === newCode);
+            const patched: Distraction = {
+              ...d,
+              expected_barcode: newCode,
+              barcode_label: matchedInv ? `${matchedInv.name} (${newCode})` : `Table Livraison (${newCode})`
+            };
+            await saveDistraction(patched);
+            const idx = updatedList.findIndex((x) => x.id === d.id);
+            if (idx !== -1) updatedList[idx] = patched;
+          }
+          setDistractions(updatedList);
+          showToast({
+            title: `✅ ${invalidDistractions.length} aléa(s) aligné(s) sur votre vrai stock !`,
+            message: 'Toutes les incohérences ont été corrigées automatiquement.',
+            type: 'success',
+            duration: 1600
+          });
         };
 
         const allWarnings = [...missionWarnings, ...distractionWarnings];
         const hasLaneA = localMissions.some((m) => m.assignedStation === 'poste-1');
         const hasLaneB = localMissions.some((m) => m.assignedStation === 'poste-2');
-        const isStockClean = totalOnTable === 0 && zeroStockItems.length === 0 && itemsInBins.length > 0;
+        const isStockClean = zeroStockItems.length === 0 && itemsInBins.length > 0;
         const isMissionsReady = allWarnings.length === 0 && hasLaneA && hasLaneB;
         const isScoresClean = adminScores.length === 0;
         const isStrictModeOn = Boolean(localConfig.strictScanOnly);
@@ -1323,10 +1377,12 @@ export const AdminConfigView: React.FC<AdminConfigViewProps> = ({
           {
             id: 'stock',
             done: isStockClean,
-            title: 'Stock & Tables propres',
+            title: totalOnTable > 0 ? 'Stock & Relais Table prêts' : 'Stock & Tables propres',
             detail: isStockClean
-              ? `${itemsInBins.length} bacs prêts • 0 pièce sur table`
-              : `${totalOnTable} pièce(s) sur table • ${zeroStockItems.length} bac(s) à 0`,
+              ? totalOnTable > 0
+                ? `${itemsInBins.length} bacs OK • Relais actif (${totalOnTable} pcs sur table)`
+                : `${itemsInBins.length} bacs prêts • Table vide (amorçage Relais ci-dessous)`
+              : `${zeroStockItems.length} bac(s) à 0 • ${totalOnTable} pièce(s) sur table`,
             actionLabel: '🔄 Stock à 0',
             onAction: async () => {
               await resetInventoryToNominal();
@@ -1495,22 +1551,31 @@ export const AdminConfigView: React.FC<AdminConfigViewProps> = ({
                 {totalOnTable === 0 ? (
                   <>
                     <p className="text-[11px] text-slate-600">
-                      Étiquetez <strong>{deliveryCode}</strong> et <strong>{collectCode}</strong> côte à côte. Pour amorcer la boucle dès le 1er duel, posez sur la table Collecte :
+                      Pour démarrer en <strong>Mode Relais (Collecte → Livraison → Inventaire)</strong>, posez ces 4 pièces (2× Étagère A + 2× Étagère B) sur la table :
                     </p>
                     {seedCandidates.length > 0 && (
-                      <div className="text-[11px] font-mono bg-amber-50 border border-amber-200 rounded-lg p-2 space-y-0.5 text-amber-950">
-                        {seedCandidates.map((c) => (
-                          <div key={c.id} className="truncate">• <strong>{c.name}</strong> ({c.location})</div>
-                        ))}
+                      <div className="text-[11px] font-mono bg-amber-50 border border-amber-200 rounded-lg p-2 space-y-1 text-amber-950">
+                        {seedCandidates.map((c) => {
+                          const lane = detectItemShelfLane(c, localLocations);
+                          return (
+                            <div key={c.id} className="truncate flex items-center gap-1">
+                              <span className={`inline-block px-1 rounded text-[9px] font-black shrink-0 ${lane.station === 'poste-1' ? 'bg-sky-200 text-sky-900' : 'bg-orange-200 text-orange-900'}`}>
+                                {lane.station === 'poste-1' ? 'A' : 'B'}
+                              </span>
+                              <strong className="truncate">{c.name}</strong>
+                              <span className="text-[10px] text-amber-800 shrink-0">({c.location})</span>
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
                     {seedCandidates.length > 0 && (
                       <button
                         type="button"
                         onClick={handleSeedTable}
-                        className="w-full py-1.5 px-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[11px] cursor-pointer shadow-sm"
+                        className="w-full py-2 px-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[11px] cursor-pointer shadow-sm"
                       >
-                        📦 Je les pose sur la table (Sync ERP)
+                        📦 Amorcer le Relais (Sync Table + 6 Missions)
                       </button>
                     )}
                   </>
@@ -1618,20 +1683,31 @@ export const AdminConfigView: React.FC<AdminConfigViewProps> = ({
               </div>
             </div>
 
-            {/* Alertes détaillées s'il reste des incohérences */}
+            {/* Alertes détaillées s'il reste des incohérences + correction auto en 1 clic */}
             {allWarnings.length > 0 && (
-              <div className="bg-white/80 rounded-2xl p-3 border border-amber-300 text-xs text-amber-950">
-                <span className="font-black text-[11px] uppercase font-mono block mb-1">
-                  ⚠️ {allWarnings.length} incohérence(s) détectée(s) :
-                </span>
-                <ul className="space-y-0.5 pl-5 list-disc text-[11px]">
-                  {allWarnings.slice(0, 5).map((w, i) => (
-                    <li key={i}>{w}</li>
-                  ))}
-                  {allWarnings.length > 5 && (
-                    <li className="font-bold">… et {allWarnings.length - 5} autre(s).</li>
-                  )}
-                </ul>
+              <div className="bg-white/90 rounded-2xl p-3 border border-amber-300 text-xs text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <span className="font-black text-[11px] uppercase font-mono block mb-1">
+                    ⚠️ {allWarnings.length} incohérence(s) détectée(s) :
+                  </span>
+                  <ul className="space-y-0.5 pl-5 list-disc text-[11px]">
+                    {allWarnings.slice(0, 5).map((w, i) => (
+                      <li key={i}>{w}</li>
+                    ))}
+                    {allWarnings.length > 5 && (
+                      <li className="font-bold">… et {allWarnings.length - 5} autre(s).</li>
+                    )}
+                  </ul>
+                </div>
+                {distractionWarnings.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleAutoFixDistractions}
+                    className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[11px] shrink-0 cursor-pointer shadow-sm"
+                  >
+                    🔧 Aligner les {distractionWarnings.length} aléa(s) sur mon stock
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -1643,7 +1719,7 @@ export const AdminConfigView: React.FC<AdminConfigViewProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center space-x-3">
             <div className="w-10 h-10 rounded-2xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600">
-              <Swords className="w-5 h-5 text-blue-600 animate-bounce" />
+              <Swords className="w-5 h-5 text-blue-600" />
             </div>
             <div>
               <h3 className="text-base font-black text-slate-900 flex items-center space-x-2">
