@@ -147,13 +147,19 @@ export const HomeLauncherView: React.FC<HomeLauncherViewProps> = ({
           }}
         />
 
-        {/* Volumetric Stadium Spotlights */}
-        <div className="absolute -top-36 left-1/2 -translate-x-1/2 w-[760px] h-[360px] bg-sky-500/20 rounded-full blur-[130px]" />
-        <div className="absolute top-12 -left-24 w-[420px] h-[420px] bg-red-600/15 rounded-full blur-[120px]" />
-        <div className="absolute bottom-0 -right-24 w-[460px] h-[420px] bg-amber-500/15 rounded-full blur-[130px]" />
-
-        {/* Subtle Laser Scanner Sweep */}
-        <div className="absolute inset-x-0 h-[1.5px] bg-gradient-to-r from-transparent via-red-500/70 to-transparent shadow-[0_0_20px_3px_rgba(239,68,68,0.45)] animate-laser-scan opacity-60" />
+        {/* Volumetric Stadium Spotlights (radial gradients légers = 0 % CPU au lieu de blur-[130px]) */}
+        <div
+          className="absolute -top-36 left-1/2 -translate-x-1/2 w-[760px] h-[360px] rounded-full opacity-80"
+          style={{ background: 'radial-gradient(circle, rgba(14,165,233,0.22) 0%, transparent 70%)' }}
+        />
+        <div
+          className="absolute top-12 -left-24 w-[420px] h-[420px] rounded-full opacity-75"
+          style={{ background: 'radial-gradient(circle, rgba(220,38,38,0.16) 0%, transparent 70%)' }}
+        />
+        <div
+          className="absolute bottom-0 -right-24 w-[460px] h-[420px] rounded-full opacity-75"
+          style={{ background: 'radial-gradient(circle, rgba(245,158,11,0.16) 0%, transparent 70%)' }}
+        />
       </div>
 
       {/* ============================================================

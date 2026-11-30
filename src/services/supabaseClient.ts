@@ -765,36 +765,58 @@ export async function loadAppConfig(): Promise<StoredAppConfig | null> {
 export async function saveAppConfig(config: StoredAppConfig): Promise<boolean> {
   if (!supabase) return false;
   try {
-    const { error } = await supabase
-      .from('app_config')
-      .upsert({
-        id: 'default',
-        event_title: config.eventTitle,
-        event_subtitle: config.eventSubtitle,
-        badge_label: config.badgeLabel,
-        shift_duration_seconds: config.shiftDurationSeconds,
-        combo_bonus_points: config.comboBonusPoints,
-        public_url: config.publicUrl,
-        diploma_title: config.diplomaTitle,
-        diploma_description: config.diplomaDescription,
-        diploma_signatory: config.diplomaSignatory,
-        available_stations: config.availableStations,
-        custom_logo_url: config.customLogoUrl || '',
-        golden_ticket_barcode: config.goldenTicketBarcode || 'ART-GT25-VIP',
-        delivery_table_barcode: config.deliveryTableBarcode || 'LOC-ETAGERE-LIVRAISON',
-        collect_table_barcode: config.collectTableBarcode || 'LOC-ETAGERE-COLLECTE',
-        auto_loop_enabled: config.autoLoopEnabled ?? true,
-        auto_hazards_enabled: config.autoHazardsEnabled ?? true,
-        hazard_interval_seconds: config.hazardIntervalSeconds ?? 90,
-        strict_scan_only: config.strictScanOnly ?? false,
-        clients_catalog: config.clientsCatalog ?? [],
-        updated_at: new Date().toISOString()
-      });
+    const payload = {
+      event_title: config.eventTitle,
+      event_subtitle: config.eventSubtitle,
+      badge_label: config.badgeLabel,
+      shift_duration_seconds: config.shiftDurationSeconds,
+      combo_bonus_points: config.comboBonusPoints,
+      public_url: config.publicUrl,
+      diploma_title: config.diplomaTitle,
+      diploma_description: config.diplomaDescription,
+      diploma_signatory: config.diplomaSignatory,
+      available_stations: config.availableStations,
+      custom_logo_url: config.customLogoUrl || '',
+      golden_ticket_barcode: config.goldenTicketBarcode || 'ART-GT25-VIP',
+      delivery_table_barcode: config.deliveryTableBarcode || 'LOC-ETAGERE-LIVRAISON',
+      collect_table_barcode: config.collectTableBarcode || 'LOC-ETAGERE-COLLECTE',
+      auto_loop_enabled: config.autoLoopEnabled ?? true,
+      auto_hazards_enabled: config.autoHazardsEnabled ?? true,
+      hazard_interval_seconds: config.hazardIntervalSeconds ?? 90,
+      strict_scan_only: config.strictScanOnly ?? false,
+      clients_catalog: config.clientsCatalog ?? [],
+      updated_at: new Date().toISOString()
+    };
 
-    if (error) {
-      console.warn('[Supabase] Erreur saveAppConfig:', error.message);
+    // 1. UPDATE en priorité pour ne jamais violer d'éventuelles anciennes colonnes NOT NULL (ex: legacy "missions")
+    const { data: updatedRows, error: updateErr } = await supabase
+      .from('app_config')
+      .update(payload)
+      .eq('id', 'default')
+      .select('id');
+
+    if (updateErr) {
+      console.warn('[Supabase] Erreur saveAppConfig (update):', updateErr.message);
       return false;
     }
+
+    // 2. Si la ligne 'default' n'existe pas encore, insertion initiale complète avec colonnes legacy initialisées à []
+    if (!updatedRows || updatedRows.length === 0) {
+      const { error: insertErr } = await supabase
+        .from('app_config')
+        .insert({
+          id: 'default',
+          ...payload,
+          missions: [],
+          inventory: []
+        });
+
+      if (insertErr) {
+        console.warn('[Supabase] Erreur saveAppConfig (insert):', insertErr.message);
+        return false;
+      }
+    }
+
     return true;
   } catch (err) {
     console.warn('[Supabase] Exception saveAppConfig:', err);

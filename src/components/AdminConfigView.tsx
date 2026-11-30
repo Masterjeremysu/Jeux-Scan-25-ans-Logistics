@@ -99,30 +99,44 @@ export const AdminConfigView: React.FC<AdminConfigViewProps> = ({
   const isLocalEditingLocationsRef = useRef(false);
   const isLocalEditingInventoryRef = useRef(false);
 
-  // Synchronisation temps réel avec les props Supabase
+  // Snapshots JSON pour garantir ZÉRO boucle infinie Auto-Save <-> Supabase Realtime (fix CPU 100%)
+  const serializeConfigOnly = (cfg: AppConfig) => {
+    const { locations: _ignored, ...rest } = cfg;
+    return JSON.stringify(rest);
+  };
+  const lastSyncedConfigRef = useRef<string>(serializeConfigOnly(appConfig));
+  const lastSyncedLocationsRef = useRef<string>(JSON.stringify(locations));
+  const lastSyncedMissionsRef = useRef<string>(JSON.stringify(missions));
+  const lastSyncedInventoryRef = useRef<string>(JSON.stringify(inventory));
+
+  // Synchronisation temps réel avec les props Supabase (sans déclencher d'auto-save inutile)
   useEffect(() => {
     if (!isLocalEditingInventoryRef.current) {
+      lastSyncedInventoryRef.current = JSON.stringify(inventory);
       setLocalInventory(inventory);
     }
   }, [inventory]);
 
   useEffect(() => {
     if (!isLocalEditingLocationsRef.current) {
+      lastSyncedLocationsRef.current = JSON.stringify(locations);
       setLocalLocations(locations);
     }
   }, [locations]);
 
   useEffect(() => {
     if (!isLocalEditingMissionsRef.current) {
+      lastSyncedMissionsRef.current = JSON.stringify(missions);
       setLocalMissions(missions);
     }
   }, [missions]);
 
   useEffect(() => {
+    lastSyncedConfigRef.current = serializeConfigOnly(appConfig);
     setLocalConfig(appConfig);
   }, [appConfig]);
 
-  // Auto-Save debounced en temps réel vers les tables dédiées Supabase
+  // Auto-Save debounced strict : ne sauvegarde QUE les tranches réellement modifiées par l'utilisateur
   const isInitialMount = useRef(true);
   useEffect(() => {
     if (isInitialMount.current) {
@@ -131,16 +145,36 @@ export const AdminConfigView: React.FC<AdminConfigViewProps> = ({
     }
 
     const timer = setTimeout(() => {
-      onUpdateAppConfig(localConfig);
-      onUpdateLocations(localLocations);
-      onUpdateMissions(localMissions);
-      onUpdateInventory(localInventory);
+      const cfgJson = serializeConfigOnly(localConfig);
+      if (cfgJson !== lastSyncedConfigRef.current) {
+        lastSyncedConfigRef.current = cfgJson;
+        onUpdateAppConfig(localConfig);
+      }
+
+      const locJson = JSON.stringify(localLocations);
+      if (locJson !== lastSyncedLocationsRef.current) {
+        lastSyncedLocationsRef.current = locJson;
+        onUpdateLocations(localLocations);
+      }
+
+      const misJson = JSON.stringify(localMissions);
+      if (misJson !== lastSyncedMissionsRef.current) {
+        lastSyncedMissionsRef.current = misJson;
+        onUpdateMissions(localMissions);
+      }
+
+      const invJson = JSON.stringify(localInventory);
+      if (invJson !== lastSyncedInventoryRef.current) {
+        lastSyncedInventoryRef.current = invJson;
+        onUpdateInventory(localInventory);
+      }
+
       setTimeout(() => {
         isLocalEditingMissionsRef.current = false;
         isLocalEditingLocationsRef.current = false;
         isLocalEditingInventoryRef.current = false;
       }, 500);
-    }, 800);
+    }, 900);
 
     return () => clearTimeout(timer);
   }, [localConfig, localMissions, localInventory, localLocations]);
@@ -214,9 +248,9 @@ export const AdminConfigView: React.FC<AdminConfigViewProps> = ({
       if (generated.length > 0) {
         missionsPool = generated;
         isLocalEditingMissionsRef.current = false;
+        lastSyncedMissionsRef.current = JSON.stringify(generated);
         setLocalMissions(generated);
         onUpdateMissions(generated);
-        await syncMissions(generated);
       }
     } catch (err) {
       console.warn('[Admin] Fallback sur les missions actuelles:', err);

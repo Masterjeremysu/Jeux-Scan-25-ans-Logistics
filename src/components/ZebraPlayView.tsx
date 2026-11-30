@@ -149,13 +149,19 @@ export const ZebraPlayView: React.FC<ZebraPlayViewProps> = ({
   useEffect(() => {
     if (isWaitingForDuel) return;
     const focusScanInput = () => {
-      if (scanInputRef.current && !isAnomalyModalOpen && !isCameraOpen && !isNextDuoModalOpen) {
+      if (
+        scanInputRef.current &&
+        !isAnomalyModalOpen &&
+        !isCameraOpen &&
+        !isNextDuoModalOpen &&
+        document.activeElement !== scanInputRef.current
+      ) {
         scanInputRef.current.focus({ preventScroll: true });
       }
     };
 
     focusScanInput();
-    const interval = setInterval(focusScanInput, 2000);
+    const interval = setInterval(focusScanInput, 3500);
 
     const handleTap = () => {
       focusScanInput();
