@@ -41,57 +41,64 @@ export function showToast(toast: Omit<ToastItem, 'id'>) {
 
 export const ToastContainer: React.FC = () => {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const dismissTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearAllToasts = React.useCallback(() => {
+    if (dismissTimerRef.current) {
+      clearTimeout(dismissTimerRef.current);
+      dismissTimerRef.current = null;
+    }
+    setToasts([]);
+  }, []);
 
   useEffect(() => {
     const handleNewToast = (e: Event) => {
       const customEvent = e as CustomEvent<ToastItem>;
       if (customEvent.detail) {
-        // 1 seul toast compact à la fois : le nouveau remplace l'ancien immédiatement
-        setToasts([customEvent.detail]);
+        const nextToast = customEvent.detail;
+        if (dismissTimerRef.current) {
+          clearTimeout(dismissTimerRef.current);
+        }
+        // 1 seul toast compact à la fois : remplacement immédiat + timer garanti (jamais réinitialisé par un re-render)
+        setToasts([nextToast]);
+        const ms = Math.min(Math.max(nextToast.duration || 1100, 700), 1600);
+        dismissTimerRef.current = setTimeout(() => {
+          dismissTimerRef.current = null;
+          setToasts([]);
+        }, ms);
       }
     };
 
     // Vider immédiatement tous les toasts si une boîte de dialogue d'impression s'ouvre
     const handleBeforePrint = () => {
-      setToasts([]);
+      clearAllToasts();
     };
 
     window.addEventListener(TOAST_EVENT, handleNewToast);
     window.addEventListener('beforeprint', handleBeforePrint);
     return () => {
+      if (dismissTimerRef.current) clearTimeout(dismissTimerRef.current);
       window.removeEventListener(TOAST_EVENT, handleNewToast);
       window.removeEventListener('beforeprint', handleBeforePrint);
     };
-  }, []);
-
-  const removeToast = (id: string) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-  };
+  }, [clearAllToasts]);
 
   if (toasts.length === 0) return null;
 
   return (
     <div 
       aria-live="polite"
-      className="no-print print:hidden fixed top-2 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:top-4 sm:right-4 z-[99999] flex flex-col gap-1.5 max-w-xs sm:max-w-sm w-[92vw] sm:w-full pointer-events-none select-none transition-all duration-150"
+      className="no-print print:hidden fixed top-2 right-2 sm:top-3 sm:right-3 z-[99999] flex flex-col gap-1.5 max-w-[300px] sm:max-w-xs w-auto pointer-events-none select-none"
     >
       {toasts.map((toast) => (
-        <ToastCard key={toast.id} toast={toast} onDismiss={() => removeToast(toast.id)} />
+        <ToastCard key={toast.id} toast={toast} onDismiss={clearAllToasts} />
       ))}
     </div>
   );
 };
 
 const ToastCard: React.FC<{ toast: ToastItem; onDismiss: () => void }> = ({ toast, onDismiss }) => {
-  // Durée ultra-rapide par défaut : 1.1s (et 100% transparent aux clics pour ne jamais bloquer les boutons)
-  const duration = toast.duration || 1100;
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      onDismiss();
-    }, duration);
-    return () => clearTimeout(timer);
-  }, [duration, onDismiss]);
+  const duration = Math.min(Math.max(toast.duration || 1100, 700), 1600);
 
   const getStyle = () => {
     switch (toast.type) {
@@ -129,7 +136,12 @@ const ToastCard: React.FC<{ toast: ToastItem; onDismiss: () => void }> = ({ toas
   return (
     <div
       role="status"
-      className={`no-print print:hidden pointer-events-none bg-[#0a192f]/90 backdrop-blur-md border ${style.border} rounded-xl px-3 py-2 shadow-xl flex flex-col justify-between overflow-hidden relative transition-all transform animate-in fade-in slide-in-from-top-2 duration-150`}
+      onClick={(e) => {
+        e.stopPropagation();
+        onDismiss();
+      }}
+      className={`no-print print:hidden pointer-events-auto cursor-pointer bg-[#0a192f]/92 backdrop-blur-sm border ${style.border} rounded-xl px-3 py-2 shadow-xl flex flex-col justify-between overflow-hidden relative transition-opacity hover:opacity-80`}
+      title="Cliquer pour fermer immédiatement"
     >
       <div className="flex items-start justify-between gap-2.5">
         <div className="flex items-start space-x-2.5">
