@@ -655,22 +655,38 @@ export const ArenaTvView: React.FC<ArenaTvViewProps> = ({
   const completedCount1 = activeIdx1 + (isStation1Finished ? 1 : 0);
   const completedCount2 = activeIdx2 + (isStation2Finished ? 1 : 0);
 
-  // Fin de duel anticipée : si les 2 duos terminent toutes leurs missions avant 00:00, proclame le vainqueur automatiquement
+  // Fin de manche anticipée : dès que tous les postes actifs (1 duo en Chrono ou 2 duos en Duel) ont fini leurs 3 missions,
+  // le chrono TV s'arrête immédiatement et proclame le résultat sans attendre 00:00 !
+  const isS1Inactive = !station1 || station1.status === 'idle';
+  const isS2Inactive = !station2 || station2.status === 'idle';
+  const isS1DoneAll =
+    station1Missions.length > 0 &&
+    isStation1Finished &&
+    completedCount1 >= station1Missions.length;
+  const isS2DoneAll =
+    station2Missions.length > 0 &&
+    isStation2Finished &&
+    completedCount2 >= station2Missions.length;
+
   useEffect(() => {
     if (!isMatchRunning) return;
-    if (station1Missions.length === 0 || station2Missions.length === 0) return;
-    const bothFinishedAll =
-      completedCount1 >= station1Missions.length &&
-      completedCount2 >= station2Missions.length &&
-      isStation1Finished &&
-      isStation2Finished;
-    if (bothFinishedAll) {
+    const hasAtLeastOneFinished = isS1DoneAll || isS2DoneAll;
+    const allActiveFinished =
+      hasAtLeastOneFinished &&
+      (isS1DoneAll || isS1Inactive) &&
+      (isS2DoneAll || isS2Inactive);
+
+    if (allActiveFinished) {
       setIsMatchRunning(false);
       soundService.playMatchEndGong();
       setIsEndMatchModalOpen(true);
-      setLastEventMsg('🏆 LES 2 BINÔMES ONT TERMINÉ TOUTES LEURS MISSIONS ! Proclamation en cours...');
+      setLastEventMsg(
+        isS1DoneAll && isS2DoneAll
+          ? '🏆 LES 2 BINÔMES ONT TERMINÉ TOUTES LEURS MISSIONS ! Proclamation en cours...'
+          : '🏆 TOUTES LES MISSIONS SONT TERMINÉES ! Fin de manche & proclamation...'
+      );
     }
-  }, [isMatchRunning, completedCount1, completedCount2, station1Missions.length, station2Missions.length, isStation1Finished, isStation2Finished]);
+  }, [isMatchRunning, isS1DoneAll, isS2DoneAll, isS1Inactive, isS2Inactive]);
 
   return (
     <div className="w-full min-h-screen bg-gradient-to-b from-[#08152c] via-[#071224] to-[#050d1a] text-slate-100 flex flex-col justify-between p-3 sm:p-5 lg:p-7 select-none relative overflow-hidden font-sans border-t-4 border-t-red-600">
