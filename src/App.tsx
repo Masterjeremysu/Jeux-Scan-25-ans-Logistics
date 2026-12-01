@@ -170,6 +170,7 @@ export const App: React.FC = () => {
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [shiftSecondsRemaining, setShiftSecondsRemaining] = useState<number>(180);
   const [isShiftTimerRunning, setIsShiftTimerRunning] = useState<boolean>(false);
+  const [isLocalStandby, setIsLocalStandby] = useState<boolean>(false);
   const [isDiplomeOpen, setIsDiplomeOpen] = useState<boolean>(false);
   const [isGoldenTicketOpen, setIsGoldenTicketOpen] = useState<boolean>(false);
   const [hasFoundGoldenTicket, setHasFoundGoldenTicket] = useState<boolean>(false);
@@ -237,6 +238,8 @@ export const App: React.FC = () => {
     accuracy: 100,
     shiftDurationSeconds: 180
   });
+  const operatorRef = useRef(operator);
+  operatorRef.current = operator;
 
   // Load 100% of data from Supabase relational tables on startup + subscribe to Realtime
   useEffect(() => {
@@ -434,6 +437,7 @@ export const App: React.FC = () => {
           lastStepStartTimeRef.current = Date.now();
           setShiftSecondsRemaining(appConfigRef.current.shiftDurationSeconds || 180);
           setIsShiftTimerRunning(isFreshTvDuelLaunch);
+          setIsLocalStandby(false);
 
           const applyResetMissions = (sourcePool: Mission[]) => {
             const stationPool = getStationMissions(sourcePool, stationIdRef.current);
@@ -642,6 +646,7 @@ export const App: React.FC = () => {
           lastStepStartTimeRef.current = Date.now();
           setShiftSecondsRemaining(appConfigRef.current.shiftDurationSeconds || 180);
           setIsShiftTimerRunning(true);
+          setIsLocalStandby(false);
           setOperator((prev) => ({
             ...prev,
             score: 0,
@@ -759,10 +764,16 @@ export const App: React.FC = () => {
       setIsShiftTimerRunning(false);
       soundService.playMissionComplete();
 
-      // Toujours prévenir l'Arène TV que le poste a terminé son chrono (évite un poste bloqué en 'in_progress')
+      // Toujours prévenir l'Arène TV que le poste a terminé son chrono (avec son score réel et un marqueur clair)
+      const activeTitle = missionsRef.current[currentMissionIndexRef.current]?.title || 'Fin de manche';
       updateStationLive({
         station_id: stationIdRef.current,
         station_name: stationNameRef.current,
+        operator_cea: operatorCeaRef.current,
+        client_guest: clientGuestRef.current,
+        team_name: `Duo ${clientGuestRef.current}`,
+        score: operator.score,
+        current_mission_title: `⏱️ CHRONO ÉCOULÉ • ${activeTitle}`,
         status: 'completed'
       });
 
@@ -1362,10 +1373,12 @@ export const App: React.FC = () => {
           }).catch(() => {});
         }
 
-        // Live Station progress update to Supabase
+        // Live Station progress update to Supabase (marqueur explicite 🏆 TERMINÉ quand toutes les missions du poste sont finies)
         const progressPct = Math.round(
           (updatedSteps.filter((s) => s.completed).length / updatedSteps.length) * 100
         );
+        const isAllMissionsDone =
+          isMissionDone && (shiftSecondsRemainingRef.current === 0 || activeIndex + 1 >= currentMissions.length);
 
         updateStationLive({
           station_id: stationIdRef.current,
@@ -1373,8 +1386,10 @@ export const App: React.FC = () => {
           operator_cea: operatorCeaRef.current,
           client_guest: clientGuestRef.current,
           team_name: `Duo ${clientGuestRef.current}`,
-          current_mission_title: activeMission.title,
-          progress_percent: progressPct,
+          current_mission_title: isAllMissionsDone
+            ? `🏆 TERMINÉ (${currentMissions.length}/${currentMissions.length}) • ${activeMission.title}`
+            : activeMission.title,
+          progress_percent: isAllMissionsDone ? 100 : progressPct,
           current_step_index: targetStepIndex + 1,
           total_steps: updatedSteps.length,
           score: nextScore,
@@ -1667,9 +1682,27 @@ export const App: React.FC = () => {
     const progressPct = Math.round((updatedSteps.filter((s) => s.completed).length / updatedSteps.length) * 100);
     lastStepStartTimeRef.current = Date.now();
 
+    const isAllMissionsDone =
+      isMissionDone && (shiftSecondsRemainingRef.current === 0 || activeIndex + 1 >= currentMissions.length);
+
     setOperator((prev) => {
       const nextScore = prev.score + totalAdded;
       const nextMissions = isMissionDone ? prev.completedMissions + 1 : prev.completedMissions;
+
+      if (isMissionDone) {
+        const totalShiftSec = appConfigRef.current.shiftDurationSeconds || 180;
+        const elapsedSec = Math.max(1, totalShiftSec - shiftSecondsRemainingRef.current);
+        const mins = Math.floor(elapsedSec / 60).toString().padStart(2, '0');
+        const secs = (elapsedSec % 60).toString().padStart(2, '0');
+        submitScore({
+          name: `${clientGuestRef.current} (Duo avec ${operatorCeaRef.current})`,
+          company: appConfigRef.current.eventTitle || 'GT Logistics',
+          score: nextScore,
+          time_spent: `${mins}:${secs}`,
+          completed_missions: nextMissions,
+          accuracy: prev.accuracy
+        }).catch(() => {});
+      }
 
       updateStationLive({
         station_id: stationIdRef.current,
@@ -1677,8 +1710,10 @@ export const App: React.FC = () => {
         operator_cea: operatorCeaRef.current,
         client_guest: clientGuestRef.current,
         team_name: `Duo ${clientGuestRef.current}`,
-        current_mission_title: activeMission.title,
-        progress_percent: progressPct,
+        current_mission_title: isAllMissionsDone
+          ? `🏆 TERMINÉ (${currentMissions.length}/${currentMissions.length}) • ${activeMission.title}`
+          : activeMission.title,
+        progress_percent: isAllMissionsDone ? 100 : progressPct,
         current_step_index: activeStepIndex + 1,
         total_steps: updatedSteps.length,
         score: nextScore,
@@ -1709,6 +1744,8 @@ export const App: React.FC = () => {
         autoAdvanceTimerRef.current = null;
         advanceToNextMission();
       }, 2200);
+    } else if (isAllMissionsDone) {
+      setIsShiftTimerRunning(false);
     }
 
     broadcastScan({
@@ -1845,6 +1882,7 @@ export const App: React.FC = () => {
     setCurrentMissionIndex(0);
     setShiftSecondsRemaining(appConfig.shiftDurationSeconds || 180);
     setIsShiftTimerRunning(true);
+    setIsLocalStandby(false);
     setLastScannedCode(null);
     setLastScanStatus(null);
     setIsDiplomeOpen(false);
@@ -1926,6 +1964,7 @@ export const App: React.FC = () => {
     setCurrentMissionIndex(0);
     setShiftSecondsRemaining(appConfigRef.current.shiftDurationSeconds || 180);
     setIsShiftTimerRunning(true);
+    setIsLocalStandby(false);
     setLastScannedCode(null);
     setLastScanStatus(null);
     setIsDiplomeOpen(false);
@@ -1983,11 +2022,13 @@ export const App: React.FC = () => {
     });
   };
 
-  // Remettre la Zebra en attente du Top Départ TV (idle)
+  // Remettre la Zebra en attente du Top Départ TV (sans jamais effacer le score final affiché sur l'Arène TV !)
   const handleZebraSetWaitingForTv = () => {
+    const hadScore = operatorRef.current.score > 0;
     try {
       sessionStorage.removeItem(`zebra_match_${stationIdRef.current}`);
     } catch {}
+    setIsLocalStandby(true);
     setCurrentMissionIndex(0);
     setShiftSecondsRemaining(appConfigRef.current.shiftDurationSeconds || 180);
     setIsShiftTimerRunning(false);
@@ -2010,24 +2051,28 @@ export const App: React.FC = () => {
       accuracy: 100
     }));
 
-    updateStationLive({
-      station_id: stationIdRef.current,
-      station_name: stationNameRef.current,
-      client_guest: 'En attente...',
-      team_name: `${stationNameRef.current.split(' ')[0]} Prêt`,
-      current_mission_title: 'En attente du Top Départ TV...',
-      progress_percent: 0,
-      current_step_index: 0,
-      score: 0,
-      combo: 0,
-      status: 'idle',
-      last_scan_code: null,
-      last_scan_status: null
-    });
+    // Si le duo a marqué des points, on CONSERVE son score final et son statut 'completed' sur l'Arène TV
+    // pour que la Proclamation TV et le chronomètre affichent le vrai résultat jusqu'au prochain Top Départ ou RÀZ !
+    if (!hadScore) {
+      updateStationLive({
+        station_id: stationIdRef.current,
+        station_name: stationNameRef.current,
+        client_guest: 'En attente...',
+        team_name: `${stationNameRef.current.split(' ')[0]} Prêt`,
+        current_mission_title: 'En attente du Top Départ TV...',
+        progress_percent: 0,
+        current_step_index: 0,
+        score: 0,
+        combo: 0,
+        status: 'idle',
+        last_scan_code: null,
+        last_scan_status: null
+      });
+    }
 
     showToast({
       title: '📡 Poste en attente du Top Départ TV',
-      message: 'Prêt à recevoir le prochain duel lancé depuis l\'Arène TV.',
+      message: 'Score conservé sur l\'Arène TV • Prêt pour le prochain duel.',
       type: 'info'
     });
   };
@@ -2225,7 +2270,7 @@ export const App: React.FC = () => {
   // DEDICATED HANDHELD ZEBRA PURE GAME MODE (NO HEADER, NO ADMIN/ERP TABS, NO NARROW DIPLOMA MODAL)
   if (currentView === 'play') {
     const myLiveStation = liveStations.find((s) => s.station_id === stationId);
-    const isZebraWaiting = myLiveStation?.status === 'idle' && !isShiftTimerRunning;
+    const isZebraWaiting = isLocalStandby || (myLiveStation?.status === 'idle' && !isShiftTimerRunning);
     return (
       <div className="min-h-screen bg-slate-100 text-slate-900 flex flex-col font-sans">
         <ZebraPlayView

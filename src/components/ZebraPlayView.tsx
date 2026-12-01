@@ -102,6 +102,13 @@ export const ZebraPlayView: React.FC<ZebraPlayViewProps> = ({
   const [isOnline, setIsOnline] = useState<boolean>(typeof navigator !== 'undefined' ? navigator.onLine : true);
   const [allowOvertimeFinish, setAllowOvertimeFinish] = useState(false);
 
+  // Auto-scroll en haut à chaque changement d'étape ou de mission pour que la consigne soit toujours visible sur petit écran Zebra
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [currentStep?.id, currentMissionIndex, isWaitingForDuel]);
+
   // Réinitialiser le mode dépose hors-chrono dès qu'un nouveau chrono, une veille ou la mission suivante démarre
   useEffect(() => {
     setAllowOvertimeFinish(false);
@@ -262,48 +269,48 @@ export const ZebraPlayView: React.FC<ZebraPlayViewProps> = ({
 
   return (
     <div 
-      className={`min-h-screen bg-slate-100 text-slate-900 flex flex-col p-3 sm:p-5 select-none transition-colors duration-200 ${
+      className={`min-h-screen bg-slate-100 text-slate-900 flex flex-col p-2 sm:p-5 select-none transition-colors duration-200 ${
         flashState === 'green' ? 'bg-emerald-100' : flashState === 'red' ? 'bg-rose-100' : ''
       }`}
       onClick={() => scanInputRef.current?.focus({ preventScroll: true })}
     >
-      {/* 1. TOP LOCKED ZEBRA HUD (GT LOGISTICS OFFICIAL WMS) */}
-      <header className="bg-[#0c1e3a] text-white rounded-2xl p-3 border-b-2 border-red-600 shadow-lg flex items-center justify-between gap-2 shrink-0">
+      {/* 1. TOP LOCKED ZEBRA HUD (STICKY : toujours visible sans jamais scroller vers le haut) */}
+      <header className="sticky top-0 z-30 bg-[#0c1e3a] text-white rounded-xl sm:rounded-2xl p-2 sm:p-3 border-b-2 border-red-600 shadow-lg flex items-center justify-between gap-1.5 sm:gap-2 shrink-0">
         {/* Station Badge & Duo Name */}
-        <div className="flex items-center space-x-2 min-w-0">
-          <div className="w-8 h-8 rounded-full bg-white p-0.5 ring-1 ring-white/70 shadow-sm overflow-hidden shrink-0 flex items-center justify-center">
+        <div className="flex items-center space-x-1.5 sm:space-x-2 min-w-0">
+          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white p-0.5 ring-1 ring-white/70 shadow-sm overflow-hidden shrink-0 flex items-center justify-center">
             <img
               src="/logo-gt-25ans.png"
               alt="GT Logistics 25 Ans"
               className="w-full h-full object-contain rounded-full"
             />
           </div>
-          <span className={`text-[11px] font-black font-mono px-2.5 py-1 rounded-xl uppercase shrink-0 shadow-sm ${
+          <span className={`text-[10px] sm:text-[11px] font-black font-mono px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-lg sm:rounded-xl uppercase shrink-0 shadow-sm ${
             isPoste1 ? 'bg-sky-500 text-white' : 'bg-amber-500 text-white'
           }`}>
             {stationName.split(' ')[0]} {isPoste1 ? 'Bleu' : 'Orange'}
           </span>
           <div className="truncate">
-            <span className="text-xs font-bold text-white block truncate">
+            <span className="text-[11px] sm:text-xs font-bold text-white block truncate">
               {operatorCea} 🤝 {clientGuest}
             </span>
-            <span className={`text-[10px] font-mono flex items-center gap-1 ${isOnline ? 'text-emerald-300' : 'text-rose-400'}`}>
+            <span className={`text-[9px] sm:text-[10px] font-mono flex items-center gap-1 ${isOnline ? 'text-emerald-300' : 'text-rose-400'}`}>
               <span className={`w-1.5 h-1.5 rounded-full inline-block ${isOnline ? 'bg-emerald-400 shadow-[0_0_6px_#34d399]' : 'bg-rose-500'}`} />
-              <span>{isOnline ? 'Connecté en direct' : 'Hors-ligne (Reconnexion...)'}</span>
+              <span>{isOnline ? 'En direct' : 'Hors-ligne'}</span>
             </span>
           </div>
         </div>
 
         {/* Center: Match Countdown */}
-        <div className={`flex items-center space-x-1.5 bg-[#071224] px-3 py-1 rounded-xl border font-mono text-sm font-black shrink-0 ${
+        <div className={`flex items-center space-x-1 sm:space-x-1.5 bg-[#071224] px-2 sm:px-3 py-1 rounded-xl border font-mono text-xs sm:text-sm font-black shrink-0 ${
           shiftSecondsRemaining === 0 ? 'border-rose-500 text-rose-400' : 'border-slate-700 text-amber-300'
         }`}>
-          <Clock className={`w-4 h-4 ${shiftSecondsRemaining === 0 ? 'text-rose-400' : 'text-amber-400 animate-pulse'}`} />
+          <Clock className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${shiftSecondsRemaining === 0 ? 'text-rose-400' : 'text-amber-400 animate-pulse'}`} />
           <span>{formatTime(shiftSecondsRemaining)}</span>
         </div>
 
         {/* Right: Score, Combo, Prochain Duo & Diplome Button */}
-        <div className="flex items-center space-x-2 shrink-0">
+        <div className="flex items-center space-x-1.5 sm:space-x-2 shrink-0">
           <button
             type="button"
             onClick={(e) => {
@@ -313,7 +320,7 @@ export const ZebraPlayView: React.FC<ZebraPlayViewProps> = ({
               setNextMissionIdx(0);
               setIsNextDuoModalOpen(true);
             }}
-            className="px-2.5 py-1 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-xl transition-all cursor-pointer flex items-center gap-1 text-xs font-mono font-bold"
+            className="px-2 sm:px-2.5 py-1 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-xl transition-all cursor-pointer flex items-center gap-1 text-xs font-mono font-bold"
             title="Changer de binôme / Prochain Duo"
           >
             <Users className="w-3.5 h-3.5 text-sky-300" />
@@ -326,7 +333,7 @@ export const ZebraPlayView: React.FC<ZebraPlayViewProps> = ({
                 e.stopPropagation();
                 onOpenDiplome();
               }}
-              className="px-2.5 py-1 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 rounded-xl transition-all cursor-pointer flex items-center gap-1 text-xs font-mono font-bold"
+              className="px-2 sm:px-2.5 py-1 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 rounded-xl transition-all cursor-pointer flex items-center gap-1 text-xs font-mono font-bold"
               title="Consulter le Diplôme d'Honneur"
             >
               <Award className="w-3.5 h-3.5 text-amber-400" />
@@ -341,29 +348,29 @@ export const ZebraPlayView: React.FC<ZebraPlayViewProps> = ({
             </div>
           )}
           <div className="text-right">
-            <span className="text-sm sm:text-base font-black font-mono text-emerald-400">
-              {score} <span className="text-[10px] text-slate-300 font-normal">pts</span>
+            <span className="text-xs sm:text-base font-black font-mono text-emerald-400">
+              {score} <span className="text-[9px] sm:text-[10px] text-slate-300 font-normal">pts</span>
             </span>
           </div>
         </div>
       </header>
 
-      {/* 2. RIVAL RADAR OR SOLO DUO CHALLENGE TARGET */}
+      {/* 2. RIVAL RADAR OR SOLO DUO CHALLENGE TARGET (compact sur Zebra) */}
       {rival && rival.status === 'in_progress' && (rival.score > 0 || rival.progress_percent > 0) ? (
-        <div className="mt-2.5 bg-white px-3.5 py-2 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between text-xs font-mono shrink-0">
+        <div className="mt-1.5 sm:mt-2.5 bg-white px-2.5 sm:px-3.5 py-1 sm:py-2 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between text-[11px] sm:text-xs font-mono shrink-0">
           <div className="flex items-center space-x-1.5 text-slate-600 truncate">
             <Swords className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-            <span className="truncate">Adversaire ({rival.station_name.split(' ')[0]}) : <strong className="text-slate-900">{rival.team_name}</strong></span>
+            <span className="truncate">Adversaire ({rival.station_name.split('(')[0].trim()}) : <strong className="text-slate-900">{rival.team_name}</strong></span>
           </div>
           <div className="flex items-center space-x-2 shrink-0 ml-2">
-            <div className="w-16 sm:w-24 bg-slate-100 h-2 rounded-full overflow-hidden border border-slate-300">
+            <div className="w-14 sm:w-24 bg-slate-100 h-2 rounded-full overflow-hidden border border-slate-300">
               <div className="bg-amber-500 h-full rounded-full transition-all duration-300" style={{ width: `${rival.progress_percent}%` }} />
             </div>
             <span className="text-amber-600 font-bold">{rival.score} pts</span>
           </div>
         </div>
       ) : (
-        <div className="mt-2.5 bg-white px-3.5 py-2 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between text-xs font-mono shrink-0">
+        <div className="mt-1.5 sm:mt-2.5 bg-white px-2.5 sm:px-3.5 py-1 sm:py-2 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between text-[11px] sm:text-xs font-mono shrink-0">
           <div className="flex items-center space-x-1.5 text-slate-700 truncate">
             <Trophy className="w-3.5 h-3.5 text-amber-500 shrink-0" />
             <span className="truncate">Défi Chrono Duo • <strong className="text-emerald-700">Objectif Record</strong></span>
@@ -411,7 +418,7 @@ export const ZebraPlayView: React.FC<ZebraPlayViewProps> = ({
       )}
 
       {/* 4. MAIN ACTION CARD : WAITING STANDBY / TIME-UP / ACTIVE MISSION / COMPLETED */}
-      <main className="my-auto py-3 flex flex-col items-center justify-center max-w-2xl mx-auto w-full">
+      <main className="my-1 sm:my-auto py-1 sm:py-3 flex flex-col items-center justify-center max-w-2xl mx-auto w-full">
         {isWaitingForDuel ? (
           /* STANDBY / VEILLE : PRÊT POUR LE PROCHAIN DUO PILOTÉ PAR L'ADMIN OU LA TV */
           <div className="w-full bg-white rounded-3xl p-6 sm:p-8 border-2 border-[#0c1e3a] text-center space-y-5 shadow-xl max-w-lg mx-auto text-slate-900">
@@ -541,11 +548,11 @@ export const ZebraPlayView: React.FC<ZebraPlayViewProps> = ({
             </div>
           </div>
         ) : currentStep ? (
-          <div className="w-full bg-white rounded-3xl p-4 sm:p-7 border border-slate-200 shadow-xl space-y-3.5">
+          <div className="w-full bg-white rounded-2xl sm:rounded-3xl p-2.5 sm:p-6 border border-slate-200 shadow-xl space-y-2 sm:space-y-3.5">
             {/* Bandeau dépose hors-chrono si le chrono est à 00:00 */}
             {shiftSecondsRemaining === 0 && allowOvertimeFinish && (
-              <div className="bg-amber-100 border-2 border-amber-500 rounded-2xl px-3.5 py-2 flex items-center justify-between gap-2 text-amber-950">
-                <span className="text-xs font-black">⏱️ TEMPS ÉCOULÉ — Finissez simplement la dépose en cours</span>
+              <div className="bg-amber-100 border-2 border-amber-500 rounded-xl sm:rounded-2xl px-3 py-1.5 sm:py-2 flex items-center justify-between gap-2 text-amber-950">
+                <span className="text-[11px] sm:text-xs font-black">⏱️ TEMPS ÉCOULÉ — Finissez simplement la dépose en cours</span>
                 <button
                   type="button"
                   onClick={(e) => {
@@ -558,7 +565,7 @@ export const ZebraPlayView: React.FC<ZebraPlayViewProps> = ({
                 </button>
               </div>
             )}
-            {/* Mission Type Summary Banner (Ultra-clair pour des invités non-experts) */}
+            {/* Mission Type Summary Banner (Compact sur Zebra : 1 ligne lisible sans prendre de hauteur) */}
             {(() => {
               const dir = mission.stockDirection || 'out';
               const articleStepsCount = mission.steps.filter((s) => s.barcodeType === 'article').length;
@@ -578,30 +585,30 @@ export const ZebraPlayView: React.FC<ZebraPlayViewProps> = ({
                 ? '📤 LIVRAISON'
                 : isIn
                 ? '📥 RANGEMENT'
-                : '🔍 INVENTAIRE SUR PLACE';
+                : '🔍 INVENTAIRE';
               const summaryText = isOut
-                ? `Sortez ${articleStepsCount} pièce(s) de ${isPoste1 ? 'l\'Étagère A' : 'l\'Étagère B'} puis déposez-les sur la Table de Livraison.`
+                ? `Sortez ${articleStepsCount} pièce(s) (${isPoste1 ? 'Étag. A' : 'Étag. B'}) → Table Livraison.`
                 : isIn
-                ? `Prenez ${articleStepsCount} pièce(s) sur la Table de Collecte et rangez-les dans leurs bacs.`
-                : `Contrôlez ${articleStepsCount} pièce(s) SUR PLACE sans les sortir de leurs bacs !`;
+                ? `Prenez ${articleStepsCount} pièce(s) Table Collecte → Bacs.`
+                : `Contrôlez ${articleStepsCount} pièce(s) SUR PLACE dans leurs bacs.`;
 
               return (
-                <div className={`rounded-2xl px-3.5 py-2.5 border flex flex-wrap items-center justify-between gap-2 ${bannerClasses}`}>
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className={`text-[10px] font-mono font-black px-2 py-0.5 rounded-lg shrink-0 ${badgeClasses}`}>
+                <div className={`rounded-xl sm:rounded-2xl px-2.5 sm:px-3.5 py-1.5 sm:py-2.5 border flex items-center justify-between gap-1.5 sm:gap-2 ${bannerClasses}`}>
+                  <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                    <span className={`text-[9px] sm:text-[10px] font-mono font-black px-1.5 sm:px-2 py-0.5 rounded-md sm:rounded-lg shrink-0 ${badgeClasses}`}>
                       {badgeText}
                     </span>
-                    <span className="text-xs font-bold leading-tight">{summaryText}</span>
+                    <span className="text-[11px] sm:text-xs font-bold leading-tight truncate">{summaryText}</span>
                   </div>
-                  <span className="text-[10px] font-mono font-black opacity-75 shrink-0">
-                    Mission {currentMissionIndex + 1}/{missions.length}
+                  <span className="text-[10px] font-mono font-black opacity-80 shrink-0">
+                    M{currentMissionIndex + 1}/{missions.length}
                   </span>
                 </div>
               );
             })()}
 
             {/* Visual Step Roadmap (Feuille de route complète en un coup d'œil) */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            <div className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto pb-0.5">
               {mission.steps.map((st, idx) => {
                 const isCurrent = st.id === currentStep.id;
                 const shortLabel =
@@ -615,13 +622,13 @@ export const ZebraPlayView: React.FC<ZebraPlayViewProps> = ({
                 return (
                   <div
                     key={st.id}
-                    className={`flex items-center gap-1 px-2 py-1 rounded-xl text-[10px] font-mono font-black border shrink-0 transition-all ${
+                    className={`flex items-center gap-1 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-lg sm:rounded-xl text-[9px] sm:text-[10px] font-mono font-black border shrink-0 transition-all ${
                       st.completed
                         ? 'bg-emerald-100 border-emerald-400 text-emerald-800'
                         : isCurrent
                         ? isPoste1
-                          ? 'bg-sky-600 border-sky-700 text-white shadow-sm scale-105'
-                          : 'bg-amber-500 border-amber-600 text-slate-950 shadow-sm scale-105'
+                          ? 'bg-sky-600 border-sky-700 text-white shadow-sm'
+                          : 'bg-amber-500 border-amber-600 text-slate-950 shadow-sm'
                         : 'bg-slate-100 border-slate-200 text-slate-500'
                     }`}
                   >
@@ -633,67 +640,62 @@ export const ZebraPlayView: React.FC<ZebraPlayViewProps> = ({
             </div>
 
             {/* Instruction Prompt */}
-            <div className="bg-blue-50/90 p-3.5 sm:p-4 rounded-2xl border-2 border-blue-200 space-y-1.5 shadow-sm">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-mono uppercase font-bold text-blue-800 flex items-center space-x-1">
-                  <Zap className="w-3.5 h-3.5" />
-                  <span>Étape {completedStepsCount + 1} / {totalStepsCount} — À faire maintenant :</span>
+            <div className="bg-blue-50/90 p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border-2 border-blue-200 space-y-0.5 sm:space-y-1.5 shadow-sm">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] sm:text-[11px] font-mono uppercase font-bold text-blue-800 flex items-center space-x-1">
+                  <Zap className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                  <span>Étape {completedStepsCount + 1}/{totalStepsCount} — À faire :</span>
                 </span>
+                {(() => {
+                  const currentIdx = mission.steps.findIndex((s) => s.id === currentStep.id);
+                  const nextUpcomingLocation = mission.steps
+                    .slice(currentIdx + 1)
+                    .find((s) => !s.completed && s.barcodeType === 'location' && !s.expectedBarcode.includes('COLLECTE'));
+                  if (!nextUpcomingLocation) return null;
+                  return (
+                    <span className="text-[10px] font-mono font-black text-amber-900 bg-amber-200/80 border border-amber-300 px-1.5 py-0.5 rounded-md shrink-0">
+                      ⏭️ {nextUpcomingLocation.expectedBarcode}
+                    </span>
+                  );
+                })()}
               </div>
-              <p className="text-sm sm:text-xl font-extrabold text-slate-900 leading-snug">
+              <p className="text-xs sm:text-xl font-extrabold text-slate-900 leading-snug">
                 {currentStep.instruction}
               </p>
             </div>
 
-            {/* Coup d'avance compact (1 ligne) pour préparer le prochain bac sans encombrer l'écran Zebra */}
-            {(() => {
-              const currentIdx = mission.steps.findIndex((s) => s.id === currentStep.id);
-              const nextUpcomingLocation = mission.steps
-                .slice(currentIdx + 1)
-                .find((s) => !s.completed && s.barcodeType === 'location' && !s.expectedBarcode.includes('COLLECTE'));
-              if (!nextUpcomingLocation) return null;
-              return (
-                <div className="bg-amber-50/90 border border-amber-300 rounded-xl px-3 py-1.5 text-[11px] text-amber-950 font-bold flex items-center justify-between gap-2">
-                  <span>⏭️ Bac suivant :</span>
-                  <span className="font-mono font-black text-amber-900 bg-amber-200/70 px-2 py-0.5 rounded-lg shrink-0">
-                    {nextUpcomingLocation.expectedBarcode}
-                  </span>
-                </div>
-              );
-            })()}
-
-            {/* Big Physical Target Display */}
-            <div className="bg-slate-50 p-4 sm:p-5 rounded-2xl border-2 border-dashed border-slate-300 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left shadow-sm">
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs uppercase font-mono text-slate-500 block font-bold">
-                    {currentStep.barcodeType === 'location' ? '📍 Emplacement Étagère :' : currentStep.barcodeType === 'dock' ? '🚚 Quai d\'Expédition :' : '📦 Pièce / Colis à scanner :'}
+            {/* Big Physical Target Display (Compact côte à côte sur Zebra pour tenir sur 1 écran) */}
+            <div className="bg-slate-50 p-2.5 sm:p-5 rounded-xl sm:rounded-2xl border-2 border-dashed border-slate-300 flex flex-row items-center justify-between gap-2.5 sm:gap-4 text-left shadow-sm">
+              <div className="space-y-0.5 sm:space-y-1 min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] sm:text-xs uppercase font-mono text-slate-500 block font-bold">
+                    {currentStep.barcodeType === 'location' ? '📍 Emplacement :' : currentStep.barcodeType === 'dock' ? '🚚 Quai :' : '📦 Pièce :'}
                   </span>
                   {requiredQty > 1 && (
-                    <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-mono text-xs font-black border border-amber-300">
-                      Qté : {currentScannedQty}/{requiredQty} pcs
+                    <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-mono text-[10px] sm:text-xs font-black border border-amber-300">
+                      Qté : {currentScannedQty}/{requiredQty}
                     </span>
                   )}
                 </div>
-                <div className="text-base sm:text-lg font-black text-slate-900 flex items-center justify-center sm:justify-start space-x-2">
-                  <span>{displayTargetLabel}</span>
+                <div className="text-sm sm:text-lg font-black text-slate-900 leading-tight truncate">
+                  {displayTargetLabel}
                 </div>
                 {matchedItem?.lrCode && (
-                  <span className="text-xs font-mono text-blue-700 font-bold block">
+                  <span className="text-[10px] sm:text-xs font-mono text-blue-700 font-bold block truncate">
                     Réf L/R : {matchedItem.lrCode}
                   </span>
                 )}
                 {currentStep.hint && (
-                  <p className="text-xs text-slate-600 italic pt-1">
+                  <p className="text-[10px] sm:text-xs text-slate-600 italic leading-tight line-clamp-2">
                     💡 {currentStep.hint}
                   </p>
                 )}
               </div>
 
               {/* Expected Barcode High-Vis Badge */}
-              <div className="bg-amber-50 px-4 py-3 rounded-2xl border-2 border-amber-400 shadow-sm text-center shrink-0">
-                <span className="text-[10px] text-amber-800 font-mono block font-bold">Code-barres attendu</span>
-                <span className="text-base sm:text-xl font-black font-mono text-amber-950 tracking-wider">
+              <div className="bg-amber-50 px-2.5 sm:px-4 py-1.5 sm:py-3 rounded-xl sm:rounded-2xl border-2 border-amber-400 shadow-sm text-center shrink-0">
+                <span className="text-[9px] sm:text-[10px] text-amber-800 font-mono block font-bold">Attendu</span>
+                <span className="text-xs sm:text-xl font-black font-mono text-amber-950 tracking-wider">
                   {currentStep.expectedBarcode}
                 </span>
               </div>
@@ -706,18 +708,18 @@ export const ZebraPlayView: React.FC<ZebraPlayViewProps> = ({
                 e.stopPropagation();
                 setIsCameraOpen(true);
               }}
-              className="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-blue-600 to-sky-600 hover:from-blue-700 hover:to-sky-700 active:scale-[0.99] text-white text-sm sm:text-base font-black flex items-center justify-center gap-2.5 shadow-lg shadow-blue-600/25 transition-all cursor-pointer"
+              className="w-full py-2.5 sm:py-3.5 px-4 sm:px-5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-blue-600 to-sky-600 hover:from-blue-700 hover:to-sky-700 active:scale-[0.99] text-white text-xs sm:text-base font-black flex items-center justify-center gap-2 shadow-lg shadow-blue-600/25 transition-all cursor-pointer"
               title="Scanner instantanément avec l'appareil photo du terminal"
             >
-              <Camera className="w-5 h-5 text-white shrink-0" />
+              <Camera className="w-4 h-4 sm:w-5 sm:h-5 text-white shrink-0" />
               <span>📷 FLASHER AVEC LA CAMÉRA (RAPIDE)</span>
             </button>
 
             {/* DEDICATED VISIBLE WMS SCAN BOX FOR ZEBRA LASER & KEYSTROKES */}
-            <div className="bg-slate-50 p-3 sm:p-3.5 rounded-2xl border-2 border-blue-600/50 shadow-sm space-y-2">
-              <div className="flex items-center justify-between text-xs font-mono">
+            <div className="bg-slate-50 p-2 sm:p-3.5 rounded-xl sm:rounded-2xl border-2 border-blue-600/50 shadow-sm space-y-1.5 sm:space-y-2">
+              <div className="flex items-center justify-between text-[11px] sm:text-xs font-mono">
                 <span className="text-slate-800 font-bold flex items-center gap-1.5">
-                  <ScanBarcode className="w-4 h-4 text-emerald-600 animate-pulse" />
+                  <ScanBarcode className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 animate-pulse" />
                   <span>Ou Scan Laser Zebra (Gâchette)</span>
                 </span>
               </div>
@@ -744,11 +746,11 @@ export const ZebraPlayView: React.FC<ZebraPlayViewProps> = ({
                       }
                     }}
                     placeholder="Visez avec le laser Zebra..."
-                    className="zebra-barcode-catcher w-full bg-white border-2 border-slate-300 focus:border-blue-600 rounded-xl px-3.5 py-2.5 text-sm sm:text-base text-slate-900 font-mono font-bold tracking-wider placeholder:text-slate-400 focus:outline-none transition-all shadow-inner"
+                    className="zebra-barcode-catcher w-full bg-white border-2 border-slate-300 focus:border-blue-600 rounded-xl px-3 py-2 sm:py-2.5 text-xs sm:text-base text-slate-900 font-mono font-bold tracking-wider placeholder:text-slate-400 focus:outline-none transition-all shadow-inner"
                     autoFocus
                   />
                   {scanInputValue && (
-                    <span className="absolute right-3 top-2.5 text-xs font-mono text-amber-600 animate-pulse font-bold">
+                    <span className="absolute right-3 top-2 text-xs font-mono text-amber-600 animate-pulse font-bold">
                       Lecture...
                     </span>
                   )}
@@ -761,7 +763,7 @@ export const ZebraPlayView: React.FC<ZebraPlayViewProps> = ({
                       triggerScan(scanInputValue);
                     }
                   }}
-                  className="px-4 py-2.5 bg-[#0c1e3a] hover:bg-[#16325c] text-white font-black text-xs rounded-xl shadow-md transition-all cursor-pointer shrink-0"
+                  className="px-3.5 sm:px-4 py-2 sm:py-2.5 bg-[#0c1e3a] hover:bg-[#16325c] text-white font-black text-xs rounded-xl shadow-md transition-all cursor-pointer shrink-0"
                 >
                   OK
                 </button>

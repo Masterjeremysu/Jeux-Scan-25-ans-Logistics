@@ -82,6 +82,8 @@ export const ArenaTvView: React.FC<ArenaTvViewProps> = ({
   onBackToHome
 }) => {
   const [stations, setStations] = useState<DuoStation[]>([]);
+  // Snapshot des scores du duel en cours : empêche tout affichage à 0 en fin de manche si un Zebra repasse en veille
+  const [matchPeakByStation, setMatchPeakByStation] = useState<Record<string, DuoStation>>({});
   const [topScores, setTopScores] = useState<RemoteScore[]>([]);
   const [lastEventMsg, setLastEventMsg] = useState<string>('En attente du départ du duel...');
   const [matchSeconds, setMatchSeconds] = useState<number>(appConfig.shiftDurationSeconds || 180);
@@ -192,9 +194,7 @@ export const ArenaTvView: React.FC<ArenaTvViewProps> = ({
   };
 
   // Smart Live Speaker Commentary Ticker
-  const getSpeakerCommentary = (): string => {
-    const s1 = stations.find((s) => s.station_id === 'poste-1');
-    const s2 = stations.find((s) => s.station_id === 'poste-2');
+  const getSpeakerCommentary = (s1?: DuoStation, s2?: DuoStation): string => {
     const s1Score = s1?.score || 0;
     const s2Score = s2?.score || 0;
     const diff = Math.abs(s1Score - s2Score);
@@ -245,6 +245,7 @@ export const ArenaTvView: React.FC<ArenaTvViewProps> = ({
     await resetAllLiveStations();
     const fresh = await getStationsLive();
     setStations(fresh);
+    setMatchPeakByStation({});
     setIsMatchRunning(false);
     setMatchSeconds(appConfig.shiftDurationSeconds || 180);
     setLastEventMsg('Arène remise à zéro • En attente des nouveaux duos');
@@ -366,16 +367,52 @@ export const ArenaTvView: React.FC<ArenaTvViewProps> = ({
         !updatedStation.last_scan_code;
 
       if (isFreshDuelStart) {
+        setMatchPeakByStation((prev) => {
+          const next = { ...prev };
+          delete next[updatedStation.station_id];
+          return next;
+        });
         setMatchSeconds(appConfig.shiftDurationSeconds || 180);
         setIsMatchRunning(true);
         setIsEndMatchModalOpen(false);
         setLastEventMsg(`🚀 TOP DÉPART DUEL ! ${updatedStation.team_name} est en course !`);
-      } else if (updatedStation.last_scan_code) {
-        setLastEventMsg(
-          `⚡ ${updatedStation.team_name} a scanné [${updatedStation.last_scan_code}]`
-        );
+      } else {
+        if ((updatedStation.score || 0) > 0) {
+          setMatchPeakByStation((prev) => ({
+            ...prev,
+            [updatedStation.station_id]: updatedStation
+          }));
+        }
+        if (updatedStation.last_scan_code) {
+          setLastEventMsg(
+            `⚡ ${updatedStation.team_name} a scanné [${updatedStation.last_scan_code}]`
+          );
+        }
       }
     });
+
+    // Polling de sécurité toutes les 2.5s : garantit une synchro 100 % fiable même si un paquet WebSocket Realtime est perdu sur Wi-Fi
+    const pollStationsInterval = setInterval(async () => {
+      if (!isMounted) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+      try {
+        const freshStations = await getStationsLive();
+        if (!isMounted || !freshStations || freshStations.length === 0) return;
+        setStations(freshStations);
+        setMatchPeakByStation((prev) => {
+          let changed = false;
+          const next = { ...prev };
+          for (const st of freshStations) {
+            if ((st.score || 0) > 0 && (next[st.station_id]?.score || 0) <= st.score) {
+              next[st.station_id] = st;
+              changed = true;
+            }
+          }
+          return changed ? next : prev;
+        });
+      } catch {}
+    }, 2500);
 
     // Subscribe to live activities from Zebra scans
     const unsubActivity = subscribeToLiveActivity((activity) => {
@@ -423,6 +460,7 @@ export const ArenaTvView: React.FC<ArenaTvViewProps> = ({
 
     return () => {
       isMounted = false;
+      clearInterval(pollStationsInterval);
       unsubStations();
       unsubActivity();
       unsubScores();
@@ -592,6 +630,7 @@ export const ArenaTvView: React.FC<ArenaTvViewProps> = ({
     // Ferme la modale, prépare le chrono et lance directement le grand 3 - 2 - 1 - GO ! synchronisé !
     setIsSetupModalOpen(false);
     setIsEndMatchModalOpen(false);
+    setMatchPeakByStation({});
     setMatchSeconds(appConfig.shiftDurationSeconds || 180);
     setIsMatchRunning(false);
     setSyncCountdown(3);
@@ -619,8 +658,25 @@ export const ArenaTvView: React.FC<ArenaTvViewProps> = ({
     }, 1000);
   };
 
-  const station1 = stations.find((s) => s.station_id === 'poste-1') || stations[0];
-  const station2 = stations.find((s) => s.station_id === 'poste-2') || stations[1];
+  const rawStation1 = stations.find((s) => s.station_id === 'poste-1') || stations[0];
+  const rawStation2 = stations.find((s) => s.station_id === 'poste-2') || stations[1];
+
+  // Si un Zebra a terminé et a basculé en idle/0 avant la fin du duel, on préserve son dernier score & identité connus du match
+  const resolveEffectiveStation = (raw?: DuoStation): DuoStation | undefined => {
+    if (!raw) return undefined;
+    const peak = matchPeakByStation[raw.station_id];
+    if (peak && (raw.score || 0) === 0 && raw.status === 'idle' && (peak.score || 0) > 0) {
+      return {
+        ...peak,
+        status: 'completed',
+        progress_percent: 100
+      };
+    }
+    return raw;
+  };
+
+  const station1 = resolveEffectiveStation(rawStation1);
+  const station2 = resolveEffectiveStation(rawStation2);
 
   // Helper to dynamically extract realistic short step labels according to active mission
   const getStationSteps = (station?: DuoStation): string[] => {
@@ -654,13 +710,32 @@ export const ArenaTvView: React.FC<ArenaTvViewProps> = ({
   const station1Missions = filterMissionsForStation(missionsPool, 'poste-1');
   const station2Missions = filterMissionsForStation(missionsPool, 'poste-2');
 
+  const hasExplicitAllDoneMarker = (station?: DuoStation): boolean => {
+    if (!station || station.status !== 'completed') return false;
+    const t = (station.current_mission_title || '').toUpperCase();
+    return t.includes('TERMINÉ') || t.includes('TERMINE') || t.includes('CHRONO ÉCOULÉ') || t.includes('CHRONO ECOULE');
+  };
+
   const getStationMissionIndex = (station?: DuoStation, missionsList: Mission[] = missionsPool): number => {
     if (!station) return 0;
-    const title = (station.current_mission_title || '').toLowerCase().trim();
-    const idx = missionsList.findIndex(m => 
-      title.includes(m.title.toLowerCase().substring(0, 15)) ||
-      m.title.toLowerCase().includes(title.substring(0, 15)) ||
-      m.code.toLowerCase() === title
+    const rawTitle = (station.current_mission_title || '').trim();
+    // Nettoie un éventuel préfixe "🏆 TERMINÉ (3/3) • " ou "⏱️ CHRONO ÉCOULÉ • "
+    const cleanedTitle = rawTitle.replace(/^.*?•\s*/, '').toLowerCase().trim();
+    const fullLower = rawTitle.toLowerCase();
+
+    // 1. Correspondance exacte prioritaire (évite toute collision entre titres proches)
+    const exactIdx = missionsList.findIndex(
+      (m) => m.title.toLowerCase().trim() === fullLower || m.title.toLowerCase().trim() === cleanedTitle
+    );
+    if (exactIdx !== -1) return exactIdx;
+
+    // 2. Correspondance par code ou préfixe
+    const idx = missionsList.findIndex(
+      (m) =>
+        m.code.toLowerCase() === fullLower ||
+        m.code.toLowerCase() === cleanedTitle ||
+        (cleanedTitle.length >= 8 && m.title.toLowerCase().includes(cleanedTitle.substring(0, 18))) ||
+        (m.title.length >= 8 && cleanedTitle.includes(m.title.toLowerCase().substring(0, 18)))
     );
     return idx !== -1 ? idx : 0;
   };
@@ -676,21 +751,20 @@ export const ArenaTvView: React.FC<ArenaTvViewProps> = ({
 
   const activeIdx1 = getStationMissionIndex(station1, station1Missions);
   const activeIdx2 = getStationMissionIndex(station2, station2Missions);
-  const completedCount1 = activeIdx1 + (isStation1Finished ? 1 : 0);
-  const completedCount2 = activeIdx2 + (isStation2Finished ? 1 : 0);
 
-  // Fin de manche anticipée : dès que tous les postes actifs (1 duo en Chrono ou 2 duos en Duel) ont fini leurs 3 missions,
+  // Fin de manche anticipée : dès que tous les postes actifs (1 duo en Chrono ou 2 duos en Duel) ont fini toutes leurs missions,
   // le chrono TV s'arrête immédiatement et proclame le résultat sans attendre 00:00 !
   const isS1Inactive = !station1 || station1.status === 'idle';
   const isS2Inactive = !station2 || station2.status === 'idle';
   const isS1DoneAll =
-    station1Missions.length > 0 &&
-    isStation1Finished &&
-    completedCount1 >= station1Missions.length;
+    hasExplicitAllDoneMarker(station1) ||
+    (station1Missions.length > 0 && isStation1Finished && activeIdx1 + 1 >= station1Missions.length);
   const isS2DoneAll =
-    station2Missions.length > 0 &&
-    isStation2Finished &&
-    completedCount2 >= station2Missions.length;
+    hasExplicitAllDoneMarker(station2) ||
+    (station2Missions.length > 0 && isStation2Finished && activeIdx2 + 1 >= station2Missions.length);
+
+  const completedCount1 = isS1DoneAll ? station1Missions.length : activeIdx1 + (isStation1Finished ? 1 : 0);
+  const completedCount2 = isS2DoneAll ? station2Missions.length : activeIdx2 + (isStation2Finished ? 1 : 0);
 
   useEffect(() => {
     if (!isMatchRunning) return;
@@ -992,8 +1066,8 @@ export const ArenaTvView: React.FC<ArenaTvViewProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 font-mono text-[9px]">
                 {station1Missions.slice(0, 3).map((m, mIdx) => {
                   const isPast = mIdx < activeIdx1;
-                  const isCurrent = mIdx === activeIdx1;
-                  const isDone = isPast || (isCurrent && isStation1Finished);
+                  const isCurrent = !isS1DoneAll && mIdx === activeIdx1;
+                  const isDone = isS1DoneAll || isPast || (mIdx === activeIdx1 && isStation1Finished);
 
                   return (
                     <div
@@ -1253,8 +1327,8 @@ export const ArenaTvView: React.FC<ArenaTvViewProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 font-mono text-[9px]">
                 {station2Missions.slice(0, 3).map((m, mIdx) => {
                   const isPast = mIdx < activeIdx2;
-                  const isCurrent = mIdx === activeIdx2;
-                  const isDone = isPast || (isCurrent && isStation2Finished);
+                  const isCurrent = !isS2DoneAll && mIdx === activeIdx2;
+                  const isDone = isS2DoneAll || isPast || (mIdx === activeIdx2 && isStation2Finished);
 
                   return (
                     <div
@@ -1406,7 +1480,7 @@ export const ArenaTvView: React.FC<ArenaTvViewProps> = ({
           <span>EN DIRECT :</span>
         </div>
         <p className="font-sans text-xs sm:text-sm font-semibold text-slate-200 tracking-wide truncate">
-          {getSpeakerCommentary()}
+          {getSpeakerCommentary(station1, station2)}
         </p>
       </div>
 
@@ -1425,21 +1499,42 @@ export const ArenaTvView: React.FC<ArenaTvViewProps> = ({
               En attente des premiers scans laser des binômes sur leurs scannettes...
             </span>
           ) : (
-            liveActivities.map((act, i) => (
-              <div
-                key={act.id || i}
-                className={`px-3 py-1 rounded-xl border shrink-0 flex items-center gap-2 ${
-                  act.status === 'valid'
-                    ? 'bg-emerald-950/70 border-emerald-500/60 text-emerald-300 shadow-sm'
-                    : act.status === 'invalid'
-                    ? 'bg-red-950/70 border-red-500/60 text-red-300'
-                    : 'bg-amber-950/70 border-amber-500/60 text-amber-300'
-                }`}
-              >
-                <span className="font-bold text-white">{act.station_name.split(' ')[0]} :</span>
-                <span>{act.message}</span>
-              </div>
-            ))
+            liveActivities.map((act, i) => {
+              const stLower = (act.station_name || '').toLowerCase();
+              const isP1 = stLower.includes('poste 1') || stLower.includes('scannette a') || stLower.includes('bleu');
+              const isP2 = stLower.includes('poste 2') || stLower.includes('scannette b') || stLower.includes('orange');
+              const stationShort = isP1
+                ? 'P1 BLEU'
+                : isP2
+                ? 'P2 ORANGE'
+                : (act.station_name || 'Poste').split('(')[0].trim().toUpperCase();
+
+              return (
+                <div
+                  key={act.id || i}
+                  className={`px-3 py-1 rounded-xl border shrink-0 flex items-center gap-2 ${
+                    act.status === 'valid'
+                      ? 'bg-emerald-950/70 border-emerald-500/60 text-emerald-300 shadow-sm'
+                      : act.status === 'invalid'
+                      ? 'bg-red-950/70 border-red-500/60 text-red-300'
+                      : 'bg-amber-950/70 border-amber-500/60 text-amber-300'
+                  }`}
+                >
+                  <span
+                    className={`px-1.5 py-0.5 rounded-md text-[10px] font-black tracking-wide shrink-0 ${
+                      isP1
+                        ? 'bg-sky-500/25 text-sky-300 border border-sky-400/50'
+                        : isP2
+                        ? 'bg-amber-500/25 text-amber-300 border border-amber-400/50'
+                        : 'bg-slate-800 text-white border border-slate-600'
+                    }`}
+                  >
+                    {isP1 ? '🔵 ' : isP2 ? '🟠 ' : ''}{stationShort}
+                  </span>
+                  <span>{act.message}</span>
+                </div>
+              );
+            })
           )}
         </div>
       </div>
@@ -2003,7 +2098,7 @@ export const ArenaTvView: React.FC<ArenaTvViewProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => setSelectedDiplomeStation(station1)}
+                  onClick={() => setSelectedDiplomeStation(station1 || null)}
                   className="w-full mt-3 py-2.5 bg-sky-950/80 hover:bg-sky-900 text-sky-300 hover:text-white border border-sky-500/50 rounded-xl font-mono text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer shadow-md"
                 >
                   <Award className="w-4 h-4 text-amber-400" />
@@ -2055,7 +2150,7 @@ export const ArenaTvView: React.FC<ArenaTvViewProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => setSelectedDiplomeStation(station2)}
+                  onClick={() => setSelectedDiplomeStation(station2 || null)}
                   className="w-full mt-3 py-2.5 bg-amber-950/80 hover:bg-amber-900 text-amber-300 hover:text-white border border-amber-500/50 rounded-xl font-mono text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer shadow-md"
                 >
                   <Award className="w-4 h-4 text-amber-400" />
